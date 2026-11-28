@@ -2,10 +2,10 @@
 :root{--bg:#0b100f;--surface:#151d1a;--surface2:#19251e;--line:#304137;--text:#eff7f1;--muted:#91a59b;--accent:#47e19c;--mint:var(--accent);--accent-ink:#09231b;--radius:20px;--border-size:1px;--card-gap:13px;--photo-height:220px;--photo-fit:cover;--photo-pos:center}
 *{box-sizing:border-box} html,body{margin:0;min-height:100%;font:14px/1.48 -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;color:var(--text);background:var(--tile)}
 button,input,select{font:inherit} button{cursor:pointer;touch-action:manipulation}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.app{width:min(100%,490px);margin:0 auto;padding:17px 15px 102px;background:var(--bg)}.topline{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:13px}
-.brand-wrap{display:flex;align-items:center;gap:10px}.brand-mark{width:37px;height:37px;background:var(--accent);color:var(--accent-ink);border-radius:12px;font-size:23px;display:grid;place-items:center;font-weight:1000}
-.brand-title{font-size:20px;letter-spacing:-.055em;font-weight:850;line-height:1.05}.brand-title span{color:var(--accent)}.brand-sub{font-size:10px;color:var(--muted);letter-spacing:.06em;margin-top:4px}
-.env{padding:6px 10px;border-radius:90px;border:1px solid var(--line);color:var(--accent);font-size:10px;font-weight:850;white-space:nowrap}.env.demo{color:#e8bc73}.env.live{color:#75ebbb}
+.app{width:min(100%,490px);margin:0 auto;padding:17px 15px 102px;background:var(--bg)}
+
+
+
 .status-bar{display:flex;align-items:center;gap:8px;padding:11px 13px;border:var(--border-size) solid var(--line);border-radius:calc(var(--radius) - 6px);background:var(--surface);font-size:11px;color:var(--muted);margin-bottom:var(--card-gap);min-height:43px}.status-bar b{font-weight:800;color:var(--text)}.status-bar .right{margin-left:auto;font-size:10px;color:var(--muted)}.light{height:8px;width:8px;flex:0 0 auto;background:var(--accent);box-shadow:0 0 14px #42b88880;border-radius:50%}.light.warn{background:#e6b666}.light.bad{background:#ea786b}
 .screen:not(.active){display:none}.screen.active{display:flex;flex-direction:column;gap:var(--card-gap)}
 .vehicle,.card{background:var(--surface);border:var(--border-size) solid var(--line);border-radius:var(--radius);overflow:hidden}.card{padding:16px}
@@ -41,15 +41,11 @@ button,input,select{font:inherit} button{cursor:pointer;touch-action:manipulatio
 </style>
 <style>__LUNA_THEME_CSS__</style>
 <div class="app">
-  <header class="topline">
-    <div class="brand-wrap"><div class="brand-mark">ϟ</div><div><div class="brand-title">Luna <span>SmartCharge</span></div><div class="brand-sub">RENAULT TWINGO E-TECH</div></div></div>
-    <span class="env demo" id="env-badge">SIMULATION</span>
-  </header>
   <div class="status-bar"><span class="light" id="state-light"></span><div><b id="state-name">Status laden</b><span id="state-desc"></span></div><span class="right" id="updated">--:--</span></div>
   <main>
     <div class="screen active" id="screen-start">
       <section class="vehicle" id="vehicle-card">
-        <div class="photo"><img src="__LUNA_PHOTO__" alt="Renault Twingo E-Tech elektrisch"><span class="photo-label">MEIN TWINGO</span><span class="photo-state" id="car-status">--</span></div>
+        <div class="photo"><img src="__LUNA_PHOTO__" alt="Renault Twingo E-Tech elektrisch"><span class="photo-state" id="car-status">--</span></div>
         <div class="vehicle-body"><div class="car-status"><span class="mini-label">FAHRZEUGBATTERIE</span><button type="button" class="tiny-link" id="open-entry-top">Fahrdaten &#8250;</button></div>
           <div class="hero-data"><div class="soc-ring" id="soc-ring"><div class="soc-text"><strong id="soc-pct">--</strong><em>%</em><small id="soc-quality">GESCH&Auml;TZT</small></div></div><div><span class="mini-label">REICHWEITE</span><div class="range-big"><span id="range">--</span> <small>km</small></div><div class="gain">Durch diese Ladung: <strong id="gain">-- km</strong><br>Kilometerstand: <span id="odo">--</span></div></div></div>
           <div class="hero-metrics"><div><span class="metric-label">Ladeleistung</span><div class="metric-num"><span id="power">--</span> <small>kW</small></div></div><div><span class="metric-label">Geladen (AC)</span><div class="metric-num"><span id="energy">--</span> <small>kWh</small></div></div></div>
@@ -71,7 +67,7 @@ button,input,select{font:inherit} button{cursor:pointer;touch-action:manipulatio
       </section>
       <section class="card"><div class="card-head"><h2 class="card-title">Ladeplanung</h2><span class="sub" id="plan-type">--</span></div><div class="decision"><div class="decision-icon">&#10022;</div><div><strong id="decision-title">Ladeentscheidung</strong><p id="decision-text"></p></div></div><div class="row-stats"><div class="stat-box"><small>Sollstrom</small><div class="data"><span id="amp-target">--</span> <small>A</small></div></div><div class="stat-box"><small>PV bis Abfahrt</small><div class="data"><span id="forecast">--</span> <small>kWh</small></div></div></div><p class="note" id="dry-run-note"></p><p class="note bad" id="api-error"></p></section>
       <section class="card"><div class="card-head"><h2 class="card-title">Lernen &amp; Verbrauch</h2><span class="sub">Sch&auml;tzwerte</span></div><div class="row-stats"><div class="stat-box"><small>Verbrauch</small><div class="data"><span id="consumption">--</span> <small>kWh/100km</small></div></div><div class="stat-box"><small>Effizienz</small><div class="data"><span id="efficiency">--</span> <small>%</small></div></div></div><p class="note" id="learning-info"></p></section>
-      <section class="card"><div class="card-head"><h2 class="card-title">Steuerung &amp; Fahrzeugdaten</h2></div><div class="footer-action"><button type="button" class="secondary" id="pause">Pausieren</button><button type="button" class="primary" id="open-entry">Fahrzeugdaten</button></div><p class="note">Im Simulationsbetrieb wird kein Ladebefehl versendet.</p></section>
+      <section class="card"><div class="card-head"><h2 class="card-title">Steuerung &amp; Fahrzeugdaten</h2></div><div class="footer-action"><button type="button" class="secondary" id="pause">Pausieren</button><button type="button" class="primary" id="open-entry">Fahrzeugdaten</button></div><p class="note">Im Simulationsbetrieb wird kein Ladebefehl versendet.</p><p class="note">UI v1.2.3 · Glow bei aktiver Ladung, Pause oder abgeschlossenem Laden.</p></section>
     </div>
     <div class="screen" id="screen-history">
       <div class="section-heading"><div><h1>Ladungen</h1><p>Vergangene Sitzungen korrigieren</p></div></div>
@@ -149,7 +145,6 @@ button,input,select{font:inherit} button{cursor:pointer;touch-action:manipulatio
    return{valid:true,soc,rangeKm:Math.round((soc/100*(s.learningCapacityKwh||27.5))/(s.learned.consumption||14.5)*100),gainKm:Math.round(en/(s.learned.consumption||14.5)*100),quality:'Nur Schätzung'} }
  function valKW(w){return typeof w==='number'?fmt(w/1000,1):'—'}
  function render(){
-   $('env-badge').textContent=DEMO?'VORSCHAU':state.isLive?'LIVE':'SIMULATION';$('env-badge').className='env '+(DEMO||!state.isLive?'demo':'live');
    $('sensor-label').textContent=state.sensorsFresh?'Messwerte aktuell':'Messwerte prüfen';
    const bad=!state.chargerFresh||!state.sensorsFresh, charging=state.wallboxW>150 && state.connected && !state.paused;
    const ocppStatus=String(state.connectorStatus||'').trim().toLowerCase();

@@ -1,3 +1,5 @@
+> **Update v1.2.3:** Korrigierte Versionsmetadaten und reduzierte Smartphone-Kopfzeile. Details siehe `docs/RELEASE_1_2_3.md`.
+
 # SmartCharge v1.2.0 - Smartphone und Dashboard separat
 
 **Stand: 23.11.2026.** Dieses Paket ersetzt die bisherige UI aus v1.1.4, bewahrt aber den bestehenden SmartCharge-Controller und seine gespeicherten Fahrzeug-/Energiedaten. **Keine neue Charge-Amps-Anmeldung, keine zweite Ladesteuerung, kein Livebetrieb durch das Update.**

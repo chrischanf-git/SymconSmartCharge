@@ -2,7 +2,7 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "Luna SmartCharge v1.2.1 - Smartphone-Kachel und separater Dashboard-Typ. Bestehende Ladefunktionen bleiben erhalten; Live weiterhin standardmaessig aus."
+      "caption": "Luna SmartCharge v1.2.3 - Smartphone-UI aktualisiert, Status-Glow gruen/gelb/blau. Automatische Wallbox-Steuerung bleibt standardmaessig deaktiviert."
     },
     {
       "type": "NumberSpinner",
