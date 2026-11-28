@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "producer": "SymconEnergyManager",
+  "forecastId": "example-20271031-clock-change",
+  "generatedAt": 1824940800,
+  "validUntil": 1824941700,
+  "timezone": "Europe/Berlin",
+  "consumerId": "smartcharge-main",
+  "status": "ok",
+  "budgetKind": "advisory",
+  "houseScope": "excluding_managed_flexible_and_storage",
+  "storagePolicy": "pv_charge_priority_no_flex_discharge",
+  "isExample": true,
+  "horizonStart": 1824940800,
+  "horizonEnd": 1824948000,
+  "issues": [],
+  "sources": [],
+  "slots": [
+    {
+      "startTs": 1824940800,
+      "endTs": 1824944400,
+      "pvW": 0,
+      "houseW": 900,
+      "storageChargeW": 0,
+      "storageNeedWh": 0,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": 0,
+      "availableFlexibleWh": 0,
+      "valid": true,
+      "quality": "estimated",
+      "issues": []
+    },
+    {
+      "startTs": 1824944400,
+      "endTs": 1824948000,
+      "pvW": 0,
+      "houseW": 900,
+      "storageChargeW": 0,
+      "storageNeedWh": 0,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": 0,
+      "availableFlexibleWh": 0,
+      "valid": true,
+      "quality": "estimated",
+      "issues": []
+    }
+  ]
+}

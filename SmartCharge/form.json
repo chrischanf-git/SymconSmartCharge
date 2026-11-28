@@ -2,7 +2,7 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "Luna SmartCharge v1.2.4 - aktualisierte Smartphone-UI aus HTML-Vorschau, echte Symcon-Daten. Laderegler unveraendert; Live-Modus bleibt aus."
+      "caption": "Luna SmartCharge v1.2.6 - SEM-v1 Getter (read-only), DWD-Fallback, Ladeplanung in Simulation. Bestehende UI und Instanz bleiben erhalten."
     },
     {
       "type": "NumberSpinner",
@@ -186,6 +186,67 @@
           "suffix": " s",
           "minimum": 60,
           "maximum": 1200
+        }
+      ]
+    },
+    {
+      "type": "ExpansionPanel",
+      "caption": "Energiemanager: SEM-v1 oder bisherige JSON-Stundenprognose",
+      "items": [
+        {
+          "type": "Label",
+          "caption": "SEM-v1 liest nur bereits berechnete Prognosen mit SEM_GetForecast. Keine neue Abfrage bei UI/Dashboard; nur einmal je Controller-Takt. Ohne Anbindung gilt DWD."
+        },
+        {
+          "type": "NumberSpinner",
+          "name": "EnergyManagerInstanceID",
+          "caption": "SEM-v1: Energiemanager Instanz-ID (0 = nicht verbunden)",
+          "minimum": 0
+        },
+        {
+          "type": "ValidationTextBox",
+          "name": "EnergyManagerConsumerId",
+          "caption": "SEM-v1: registrierte Verbraucherkennung (z.B. smartcharge-main)"
+        },
+        {
+          "type": "NumberSpinner",
+          "name": "EnergyManagerRequiredCoveragePct",
+          "caption": "SEM: erforderliche gueltige Prognoseabdeckung bis zur Abfahrt",
+          "suffix": " %",
+          "minimum": 60,
+          "maximum": 100
+        },
+        {
+          "type": "SelectVariable",
+          "name": "EnergyManagerForecastJsonID",
+          "caption": "Legacy: alte symcon.energy-hourly.v1 Prognose (nur verwenden, wenn KEIN SEM-Instanzwert gesetzt)"
+        },
+        {
+          "type": "NumberSpinner",
+          "name": "EnergyManagerMaxAgeS",
+          "caption": "Maximales Alter der Energiemanager-Prognose",
+          "suffix": " s",
+          "minimum": 300,
+          "maximum": 21600
+        },
+        {
+          "type": "CheckBox",
+          "name": "EnergyManagerUseForPlanning",
+          "caption": "SEM/Legacy Planungsbudget statt DWD verwenden (zunaechst NUR SIMULATION)"
+        },
+        {
+          "type": "CheckBox",
+          "name": "EnergyManagerControlVerified",
+          "caption": "Gemeinsame Energiemanager-Planung geprueft (zusaetzliche Livefreigabe)"
+        },
+        {
+          "type": "CheckBox",
+          "name": "SEMControlVerified",
+          "caption": "SEM-v1-Prognose nach echten Daten separat getestet (zusaetzliche Livefreigabe)"
+        },
+        {
+          "type": "Label",
+          "caption": "Bei SEM-Ausfall wird klar sichtbar auf DWD zurueckgegriffen; alte Legacy-JSON-Variable bleibt bei gesetzter SEM-ID ungenutzt. Beispiele (isExample=true) werden verweigert."
         }
       ]
     },

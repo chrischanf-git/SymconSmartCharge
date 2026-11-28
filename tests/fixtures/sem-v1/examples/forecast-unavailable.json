@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "producer": "SymconEnergyManager",
+  "forecastId": "example-20261129-unavailable",
+  "generatedAt": 1795944900,
+  "validUntil": 1795945800,
+  "timezone": "Europe/Berlin",
+  "consumerId": "smartcharge-main",
+  "status": "unavailable",
+  "budgetKind": "advisory",
+  "houseScope": "excluding_managed_flexible_and_storage",
+  "storagePolicy": "pv_charge_priority_no_flex_discharge",
+  "isExample": true,
+  "horizonStart": 1795944900,
+  "horizonEnd": 1796031300,
+  "issues": [
+    "storage_inputs_missing"
+  ],
+  "sources": [
+    {
+      "role": "pv",
+      "updatedAt": 1795944780,
+      "status": "ok"
+    },
+    {
+      "role": "house",
+      "updatedAt": 1795944840,
+      "status": "ok"
+    },
+    {
+      "role": "storage",
+      "updatedAt": null,
+      "status": "unavailable"
+    },
+    {
+      "role": "other_flexible",
+      "updatedAt": 1795944840,
+      "status": "ok"
+    }
+  ],
+  "slots": []
+}

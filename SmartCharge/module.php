@@ -6,6 +6,9 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../libs/VehicleModel.php';
 require_once __DIR__ . '/../libs/ChargePlanner.php';
+require_once __DIR__ . '/../libs/EnergyManagerForecast.php';
+require_once __DIR__ . '/../libs/SemForecastV1.php';
+require_once __DIR__ . '/../libs/ChargingPlan.php';
 require_once __DIR__ . '/../libs/ChargeRegulator.php';
 require_once __DIR__ . '/../libs/UiTheme.php';
 
@@ -16,7 +19,7 @@ class LunaSmartCharge extends IPSModule
         parent::Create();
         $this->RegisterPropertyInteger('LunaParentID', 25848);
         foreach (['PvPowerID', 'GridPowerID', 'BatterySocID', 'BatteryPowerID',
-                  'HousePowerID', 'HeatPumpPowerID', 'ForecastJsonID'] as $key) {
+                  'HousePowerID', 'HeatPumpPowerID', 'ForecastJsonID', 'EnergyManagerForecastJsonID'] as $key) {
             $this->RegisterPropertyInteger($key, 0);
         }
         $this->RegisterPropertyInteger('PvSign', 1);
@@ -28,6 +31,15 @@ class LunaSmartCharge extends IPSModule
         $this->RegisterPropertyInteger('BatteryCapacityWh', 27500);
         $this->RegisterPropertyInteger('BatteryReservePct', 35);
         $this->RegisterPropertyInteger('BaseLoadForecastW', 1900);
+        // Vorbereitete optionale Schnittstelle; Standard bleibt die bewährte DWD-Regelung.
+        // Direct read-only SEM-v1 interface; does not replace the legacy JSON input.
+        $this->RegisterPropertyInteger('EnergyManagerInstanceID', 0);
+        $this->RegisterPropertyString('EnergyManagerConsumerId', 'smartcharge-main');
+        $this->RegisterPropertyInteger('EnergyManagerRequiredCoveragePct', 95);
+        $this->RegisterPropertyBoolean('SEMControlVerified', false);
+        $this->RegisterPropertyInteger('EnergyManagerMaxAgeS', 7200);
+        $this->RegisterPropertyBoolean('EnergyManagerUseForPlanning', false);
+        $this->RegisterPropertyBoolean('EnergyManagerControlVerified', false);
         $this->RegisterPropertyInteger('ExportMarginW', 250);
         $this->RegisterPropertyInteger('MaxGridImportW', 0);
         $this->RegisterPropertyInteger('MaxDataAgeS', 210);
@@ -42,6 +54,8 @@ class LunaSmartCharge extends IPSModule
             else $this->RegisterPropertyString($key, $default);
         }
         $this->RegisterAttributeString('State', json_encode(LunaVehicleModel::freshState()));
+        // Only changes when the SEM publishes a different snapshot/status; no per-tick flash writes.
+        $this->RegisterAttributeString('SEMForecastCache', '{}');
         $this->RegisterTimer('Tick', 0, 'LUNAS_Tick($_IPS["TARGET"]);');
         $this->RegisterVariableInteger('Mode', 'Lademodus: 0=Smart, 1=Jetzt', '', 10);
         $this->RegisterVariableBoolean('Paused', 'Laden pausiert', '~Switch', 20);
@@ -53,6 +67,12 @@ class LunaSmartCharge extends IPSModule
         $this->RegisterVariableString('Reason', 'Regelentscheidung', '', 80);
         $this->RegisterVariableBoolean('Simulation', 'Simulationsbetrieb', '~Switch', 90);
         $this->RegisterVariableString('DataQuality', 'Datenqualitaet', '', 100);
+        $this->RegisterVariableString('EnergyManagerStatus', 'Energiemanager Prognose Status', '', 110);
+        $this->RegisterVariableFloat('EnergyManagerEvKwh', 'Energiemanager PV-Ladeenergie bis Abfahrt (kWh)', '', 120);
+        $this->RegisterVariableString('PlanPreview', 'Ladeplanung (Vorschau)', '', 130);
+        $this->RegisterVariableString('ForecastSource', 'Aktive Prognosequelle', '', 140);
+        $this->RegisterVariableFloat('EnergyManagerCoverage', 'SEM-Prognose Abdeckung (%)', '', 150);
+        $this->RegisterVariableString('EnergyManagerSnapshot', 'SEM Forecast ID', '', 160);
         $this->EnableAction('Mode');
         $this->EnableAction('Paused');
         // HTML-SDK Typ 1 (ab Symcon 7.1). Die benannte Konstante gibt es erst in neueren Versionen.
@@ -62,6 +82,14 @@ class LunaSmartCharge extends IPSModule
     public function ApplyChanges()
     {
         parent::ApplyChanges();
+        // Idempotent upgrade repair: keep the existing instance and its object IDs.
+        // RegisterVariable* can be called again for an existing variable (no deletion if the type matches).
+        $this->RegisterVariableString('EnergyManagerStatus', 'Energiemanager Prognose Status', '', 110);
+        $this->RegisterVariableFloat('EnergyManagerEvKwh', 'Energiemanager PV-Ladeenergie bis Abfahrt (kWh)', '', 120);
+        $this->RegisterVariableString('PlanPreview', 'Ladeplanung (Vorschau)', '', 130);
+        $this->RegisterVariableString('ForecastSource', 'Aktive Prognosequelle', '', 140);
+        $this->RegisterVariableFloat('EnergyManagerCoverage', 'SEM-Prognose Abdeckung (%)', '', 150);
+        $this->RegisterVariableString('EnergyManagerSnapshot', 'SEM Forecast ID', '', 160);
         $this->SetTimerInterval('Tick', 60000);
         // Keine Netzabfrage; nur bereits gespeicherte Symcon-Variablen.
         $this->Tick();
@@ -227,13 +255,11 @@ class LunaSmartCharge extends IPSModule
             } else {
                 $state['surplusPositiveTicks'] = 0;
             }
-            $forecastSlots = $this->forecastSlots($now);
-            $deadline = (int)$state['departure'];
-            $forecastAc = LunaChargePlanner::expectedAcKwh($forecastSlots, $now, $deadline,
-                (float)$this->ReadPropertyInteger('BaseLoadForecastW'),
-                (float)$this->ReadPropertyInteger('VehicleAcMaxW') / 1000);
+            // Read SEM only during the 60-second control tick. HTML/dashboard fetch cached data.
+            $this->refreshSemSnapshot($now);
+            $planning = $this->planningContext($now, (int)$state['departure']);
             $cfg = $this->regulatorConfig();
-            $decision = LunaChargeRegulator::decide($state, $d, $cfg, $forecastAc, $now);
+            $decision = LunaChargeRegulator::decide($state, $d, $cfg, $planning['selectedKwh'], $now);
             // Stoppen duerfen wir immer; nach normalem PV-Stop 3 Minuten Ruhe.
             $lastSwitch = (int)($state['lastSwitchTs'] ?? 0);
             if ($state['mode'] === 'smart' && !$decision['urgent'] && $lastSwitch > 0
@@ -248,10 +274,10 @@ class LunaSmartCharge extends IPSModule
             // Kein reiner Zeitstempel im Persistenzattribut: vermeidet unnoetige Flash-Schreibvorgaenge.
             $this->maybeSendCommand($state, $d, $decision, $now);
             $this->saveState($state);
-            $this->outputVariables($state, $decision, $d);
+            $this->outputVariables($state, $decision, $d, $planning, $now);
             // Bis inkl. Symcon 9.0 akzeptiert UpdateVisualizationValue nicht zuverlaessig PHP-Arrays.
             // Als JSON-String senden. window.handleMessage() in module.html parst JSON bereits.
-            $payload = json_encode($this->buildPayload($state, $now, $d, $decision),
+            $payload = json_encode($this->buildPayload($state, $now, $d, $decision, $planning),
                 JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
             if ($payload === false) {
                 throw new RuntimeException('SmartCharge: Visualisierungsdaten konnten nicht codiert werden.');
@@ -413,6 +439,157 @@ class LunaSmartCharge extends IPSModule
         return LunaChargePlanner::parseForecast((string)GetValue($id), $now);
     }
 
+    /**
+     * Reads a PRECOMPUTED SEM cache snapshot only once per controller tick.
+     * This method must never be invoked from GetVisualizationTile/GetDashboardData.
+     * A failed/expired snapshot replaces an older valid snapshot, avoiding unsafe reuse.
+     */
+    private function refreshSemSnapshot(int $now): void
+    {
+        $instance = $this->ReadPropertyInteger('EnergyManagerInstanceID');
+        if ($instance <= 0) return;
+        $consumer = trim($this->ReadPropertyString('EnergyManagerConsumerId'));
+        $result = [
+            'valid' => false, 'status' => 'SEM-v1: noch nicht verfuegbar',
+            'forecastId' => null, 'generatedAt' => null, 'validUntil' => null,
+            'horizonStart' => null, 'horizonEnd' => null, 'slots' => [],
+            'semStatus' => 'unavailable', 'issues' => [],
+        ];
+        if ($consumer === '') {
+            $result['status'] = 'SEM-v1: Verbraucherkennung fehlt';
+        } elseif (!IPS_InstanceExists($instance)) {
+            $result['status'] = 'SEM-v1: Energiemanager-Instanz nicht gefunden';
+        } elseif (!function_exists('SEM_GetForecast')) {
+            $result['status'] = 'SEM-v1: SEM_GetForecast im Energiemanager noch nicht implementiert';
+        } else {
+            try {
+                // Cached, read-only producer getter. NO API call, NO recalculation request.
+                $raw = SEM_GetForecast($instance, $consumer);
+                $result = LunaSemForecastV1::inspect(
+                    is_string($raw) ? $raw : '', $now, $consumer,
+                    $this->ReadPropertyInteger('EnergyManagerMaxAgeS'), false
+                );
+            } catch (Throwable $e) {
+                $result['status'] = 'SEM-v1: Getter-Fehler (' . substr($e->getMessage(), 0, 150) . ')';
+            }
+        }
+        // Do not persist the derived ageS, which otherwise changes every minute.
+        unset($result['ageS']);
+        $result['boundInstanceId'] = $instance;
+        $result['boundConsumerId'] = $consumer;
+        $serialized = json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        if ($serialized !== false && $this->ReadAttributeString('SEMForecastCache') !== $serialized) {
+            $this->WriteAttributeString('SEMForecastCache', $serialized);
+        }
+    }
+
+    /** Use cached SEM results, not SEM_GetForecast (prevents getter/dashboard loops). */
+    private function semPlanning(int $now, int $departure): array
+    {
+        $instance = $this->ReadPropertyInteger('EnergyManagerInstanceID');
+        $consumer = trim($this->ReadPropertyString('EnergyManagerConsumerId'));
+        $manager = [
+            'configured' => true, 'valid' => false, 'provider' => 'SEM-v1',
+            'status' => 'SEM-v1: auf ersten Controller-Tick warten',
+            'availableKwh' => null, 'coverage' => 0.0, 'ageS' => null,
+            'forecastId' => null, 'consumerId' => $consumer, 'validUntil' => null,
+        ];
+        $cached = json_decode($this->ReadAttributeString('SEMForecastCache'), true);
+        if (!is_array($cached) || ($cached['boundInstanceId'] ?? 0) !== $instance
+            || ($cached['boundConsumerId'] ?? '') !== $consumer) return $manager;
+        $manager['status'] = (string)($cached['status'] ?? 'SEM-v1: keine Daten');
+        $manager['forecastId'] = $cached['forecastId'] ?? null;
+        $manager['validUntil'] = $cached['validUntil'] ?? null;
+        $manager['ageS'] = is_int($cached['generatedAt'] ?? null)
+            ? max(0, $now - $cached['generatedAt']) : null;
+        if (empty($cached['valid'])) return $manager;
+        if (!is_int($cached['generatedAt'] ?? null) || !is_int($cached['validUntil'] ?? null)
+            || $cached['generatedAt'] > $now + 120 || $cached['validUntil'] <= $now
+            || $now - $cached['generatedAt'] > max(300, $this->ReadPropertyInteger('EnergyManagerMaxAgeS'))) {
+            $manager['status'] = 'SEM-v1: zwischengespeicherte Prognose abgelaufen';
+            return $manager;
+        }
+        $cfg = $this->regulatorConfig();
+        $forecast = LunaSemForecastV1::estimateAvailableKwh(
+            (array)($cached['slots'] ?? []), $now, $departure,
+            (int)$cfg['phases'], (int)$cfg['minA'], (int)$cfg['maxA'],
+            (int)$cfg['vehicleAcW'],
+            $this->ReadPropertyInteger('EnergyManagerRequiredCoveragePct') / 100.0
+        );
+        $manager['coverage'] = $forecast['coverage'];
+        $manager['availableKwh'] = $forecast['kwh'];
+        $manager['valid'] = $forecast['kwh'] !== null;
+        $manager['status'] = $manager['valid']
+            ? (string)$cached['status'] . ' / Abdeckung ' . round(100 * $forecast['coverage']) . '%'
+            : 'SEM-v1: ' . $forecast['status'];
+        return $manager;
+    }
+
+    /**
+     * Choose one complete forecast path. SEM-v1 is already NET of house/storage.
+     * Never run it through the old gross-PV/BaseLoadForecastW parser.
+     * No external SEM getter calls from UI/dashboard / GetDashboardData.
+     */
+    private function planningContext(int $now, int $departure): array
+    {
+        $dwd = LunaChargePlanner::expectedAcKwh(
+            $this->forecastSlots($now), $now, $departure,
+            (float)$this->ReadPropertyInteger('BaseLoadForecastW'),
+            (float)$this->ReadPropertyInteger('VehicleAcMaxW') / 1000.0
+        );
+        $manager = [
+            'configured' => false, 'valid' => false, 'status' => 'Nicht konfiguriert',
+            'provider' => 'Keine', 'forecastId' => null, 'validUntil' => null,
+            'availableKwh' => null, 'coverage' => 0.0, 'ageS' => null,
+        ];
+        $semInstance = $this->ReadPropertyInteger('EnergyManagerInstanceID');
+        if ($semInstance > 0) {
+            // Explicit SEM-v1 binding has priority over (but does not remove) the legacy source.
+            $manager = $this->semPlanning($now, $departure);
+        } else {
+            // Legacy v1.2.5 JSON-variable path remains fully backwards compatible.
+            $id = $this->ReadPropertyInteger('EnergyManagerForecastJsonID');
+            if ($id > 0) {
+                $manager['configured'] = true;
+                $manager['provider'] = 'Legacy-JSON';
+                if (!IPS_VariableExists($id)) {
+                    $manager['status'] = 'Symcon-Variable nicht gefunden';
+                } else {
+                    $raw = GetValue($id);
+                    $data = LunaEnergyManagerForecast::inspect(
+                        is_string($raw) ? $raw : '', $now,
+                        $this->ReadPropertyInteger('EnergyManagerMaxAgeS')
+                    );
+                    $manager['ageS'] = $data['ageS'];
+                    if (!$data['valid']) {
+                        $manager['status'] = $data['status'];
+                    } else {
+                        $cfg = $this->regulatorConfig();
+                        $forecast = LunaEnergyManagerForecast::estimateAvailableKwh(
+                            $data['slots'], $now, $departure,
+                            (int)$cfg['phases'], (int)$cfg['minA'], (int)$cfg['maxA'],
+                            (int)$cfg['vehicleAcW']
+                        );
+                        $manager['availableKwh'] = $forecast['kwh'];
+                        $manager['coverage'] = $forecast['coverage'];
+                        $manager['valid'] = $forecast['kwh'] !== null;
+                        $manager['status'] = $manager['valid'] ? 'OK / ' . $data['status'] : $forecast['status'];
+                    }
+                }
+            }
+        }
+        $enabled = $this->ReadPropertyBoolean('EnergyManagerUseForPlanning');
+        $useManager = $enabled && $manager['valid'];
+        $selected = $useManager ? $manager['availableKwh'] : $dwd;
+        $source = $useManager
+            ? ($semInstance > 0 ? 'SEM-v1' : 'Energiemanager')
+            : ($dwd === null ? 'Keine' : ($enabled && $manager['configured'] ? 'DWD (Ersatzprognose)' : 'DWD'));
+        return [
+            'selectedKwh' => $selected, 'selectedSource' => $source,
+            'manager' => $manager, 'dwdKwh' => $dwd,
+        ];
+    }
+
     private function regulatorConfig(): array
     {
         return [
@@ -432,7 +609,11 @@ class LunaSmartCharge extends IPSModule
             && $this->ReadPropertyBoolean('CurrentControlVerified')
             && $this->ReadPropertyBoolean('HardwareProtectionConfirmed')
             && $this->ReadPropertyBoolean('PhasesVerified')
-            && $this->ReadPropertyInteger('MaxGridImportW') > 0;
+            && $this->ReadPropertyInteger('MaxGridImportW') > 0
+            && (!$this->ReadPropertyBoolean('EnergyManagerUseForPlanning')
+                || ($this->ReadPropertyBoolean('EnergyManagerControlVerified')
+                    && ($this->ReadPropertyInteger('EnergyManagerInstanceID') <= 0
+                        || $this->ReadPropertyBoolean('SEMControlVerified'))));
     }
 
     private function maybeSendCommand(array &$state, array $data, array $decision, int $now): void
@@ -480,7 +661,7 @@ class LunaSmartCharge extends IPSModule
         }
     }
 
-    private function outputVariables(array $state, array $decision, array $d): void
+    private function outputVariables(array $state, array $decision, array $d, array $planning, int $now): void
     {
         $est = $decision['estimate'];
         $this->writeIfChanged('Mode', $state['mode'] === 'now' ? 1 : 0);
@@ -493,6 +674,21 @@ class LunaSmartCharge extends IPSModule
         $this->writeIfChanged('Reason', (string)$decision['reason']);
         $this->writeIfChanged('Simulation', !$this->mayLive());
         $this->writeIfChanged('DataQuality', $est['quality'] . ($d['sensorsFresh'] ? '' : ' | Energiedaten nicht aktuell'));
+        $manager = $planning['manager'];
+        $this->writeIfChanged('EnergyManagerStatus', (string)$manager['status']);
+        $this->writeIfChanged('ForecastSource', (string)$planning['selectedSource']);
+        $this->writeIfChanged('EnergyManagerCoverage', (float)round(100 * (float)$manager['coverage'], 1));
+        $this->writeIfChanged('EnergyManagerSnapshot', (string)($manager['forecastId'] ?? ''));
+        $this->writeIfChanged('EnergyManagerEvKwh', (float)($manager['availableKwh'] ?? 0.0));
+        $plan = LunaChargingPlan::summarize(
+            $decision['neededAcKwh'], $planning['selectedKwh'], $now,
+            (int)$state['departure'], (int)$this->regulatorConfig()['phases'],
+            (int)$this->regulatorConfig()['maxA'],
+            $this->ReadPropertyInteger('VehicleAcMaxW'),
+            $planning['selectedSource'], (string)$manager['status']
+        );
+        $this->writeIfChanged('PlanPreview', $plan['note'] . ' | Quelle: ' . $planning['selectedSource'] .
+            ' | Netz-Ergaenzung ca. ' . ($plan['minGridAcKwh'] === null ? '?' : number_format($plan['minGridAcKwh'], 1, ',', '.')) . ' kWh');
     }
 
     private function writeIfChanged(string $ident, $value): void
@@ -503,14 +699,20 @@ class LunaSmartCharge extends IPSModule
         }
     }
 
-    private function buildPayload(array $state, int $now, ?array $d = null, ?array $decision = null): array
+    private function buildPayload(array $state, int $now, ?array $d = null, ?array $decision = null, ?array $planning = null): array
     {
         if ($d === null) $d = $this->inputData($now);
+        if ($planning === null) $planning = $this->planningContext($now, (int)$state['departure']);
         if ($decision === null) {
-            $forecast = LunaChargePlanner::expectedAcKwh($this->forecastSlots($now), $now, (int)$state['departure'],
-                $this->ReadPropertyInteger('BaseLoadForecastW'), $this->ReadPropertyInteger('VehicleAcMaxW') / 1000);
-            $decision = LunaChargeRegulator::decide($state, $d, $this->regulatorConfig(), $forecast, $now);
+            $decision = LunaChargeRegulator::decide($state, $d, $this->regulatorConfig(), $planning['selectedKwh'], $now);
         }
+        $cfg = $this->regulatorConfig();
+        $planSummary = LunaChargingPlan::summarize(
+            $decision['neededAcKwh'], $planning['selectedKwh'], $now,
+            (int)$state['departure'], (int)$cfg['phases'], (int)$cfg['maxA'],
+            (int)$cfg['vehicleAcW'], $planning['selectedSource'], (string)$planning['manager']['status']
+        );
+        $learningEvidence = LunaVehicleModel::learningEvidence($state['history'], $state['active'], $this->capacity());
         $history = [];
         foreach (array_slice($state['history'], 0, 12) as $row) {
             $history[] = [
@@ -538,6 +740,9 @@ class LunaSmartCharge extends IPSModule
             ],
             'history' => $history,
             'estimate' => $decision['estimate'], 'learned' => $state['learned'],
+            'learningEvidence' => $learningEvidence,
+            'energyManager' => $planning['manager'], 'planning' => $planSummary,
+            'forecastSource' => $planning['selectedSource'], 'dwdForecastAcKwh' => $planning['dwdKwh'],
             'targetSoc' => $decision['targetSoc'], 'targetCurrent' => $decision['amps'],
             'reason' => $decision['reason'], 'urgent' => $decision['urgent'],
             'routeImpossible' => $decision['routeImpossible'],

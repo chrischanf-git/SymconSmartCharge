@@ -224,6 +224,8 @@ __LUNA_IMAGE_VISIBILITY__
 <section class="card card-pad"><div class="row"><h2 class="section-title">Laderegelung</h2><span class="eyebrow" id="details-mode">Smart</span></div>
 <div class="decision"><strong id="decision-title">Laden wird freigegeben</strong><p id="decision-hint">PV-Überschuss vorhanden · Hausakku geschützt</p></div>
 <div class="detail-split"><div><span class="caption">Regler-Soll</span><strong id="regulator-current">-- A</strong></div><div><span class="caption">PV bis Abfahrt</span><strong id="live-forecast">-- kWh</strong></div></div>
+<p class="note" style="margin:10px 0 3px">Prognose: <strong id="forecast-source-name">--</strong></p>
+<p class="note" id="forecast-source-status" style="margin:0 0 8px;overflow-wrap:anywhere">--</p>
 <p class="note warn" id="live-control-note">Simulationsbetrieb</p>
 </section>
 
@@ -237,7 +239,7 @@ __LUNA_IMAGE_VISIBILITY__
 <section class="card card-pad"><div class="row"><h2 class="section-title">Ladesteuerung</h2><span class="section-sub" id="data-quality-label">--</span></div>
 <button class="outline-button" id="pause-live" style="width:100%;min-height:48px" type="button">Laden pausieren</button>
 <p class="note" id="controller-error"></p><p class="note">Die Freigabe der echten Wallbox-Steuerung erfolgt ausschließlich über die Sicherheitsparameter der Instanz.</p>
-<p class="note">UI v1.2.4 · Smartphone-Entwurf mit Live-Daten.</p>
+<p class="note">UI v1.2.6 · Smartphone mit Live-Daten.</p>
 </section>
 <button class="big-row" id="settings-entry" type="button"><span class="row-icon"><svg class="svg sm" viewbox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"></path></svg></span> Einstellungen &amp; Design <svg class="svg chevron sm" viewbox="0 0 24 24"><path d="m9 5 7 7-7 7"></path></svg></button>
 </section>
@@ -265,7 +267,7 @@ __LUNA_IMAGE_VISIBILITY__
 
 <section class="card card-pad"><div class="row"><h2 class="section-title">Optik &amp; Design</h2></div>
 <p class="note">Farben, Light-/Dark-Mode, Kachelhintergrund, Kartenfarbe, Rundungen und Fahrzeugbild stellst du in IP-Symcon unter der Instanzkonfiguration &gt; Smartphone: Optik und Design ein.</p>
-<div class="detail-split"><div><span class="caption">Darstellung</span><strong id="current-theme-label">--</strong></div><div><span class="caption">Oberfläche</span><strong>UI v1.2.4</strong></div></div>
+<div class="detail-split"><div><span class="caption">Darstellung</span><strong id="current-theme-label">--</strong></div><div><span class="caption">Oberfläche</span><strong>UI v1.2.6</strong></div></div>
 </section>
 <section class="card card-pad"><h2 class="section-title">Ladeprioritäten</h2>
 <div class="detail-split"><div><span class="caption">Hausakku-Reserve</span><strong id="setting-reserve">--</strong></div><div><span class="caption">Aktuelles Stromlimit</span><strong id="setting-current">--</strong></div></div>
@@ -297,7 +299,9 @@ __LUNA_IMAGE_VISIBILITY__
 <div class="model-method"><h3 class="section-title">Wie das Modell später lernt</h3>
 <p><strong>Fahrverbrauch:</strong> Kilometerstände und abgelesene Fahrzeug-SoC-Werte vor und nach einer Fahrt werden kombiniert. Der Energieverbrauch der Fahrt wird auf 100 km umgerechnet. Fahrten mit unbekannter Zwischenladung werden ausgeschlossen.</p>
 <p><strong>Ladeeffizienz:</strong> Gemessene AC-kWh werden mit der tatsächlichen SoC-Zunahme und der nutzbaren Akkukapazität verglichen. Nur vollständige, plausible Messpaare können den Startwert ersetzen.</p>
-<p id="model-learning-count">Derzeit: Startwerte, keine echten Lernmessungen in dieser HTML-Vorschau.</p>
+<p id="model-learning-count">Derzeit: Startwerte, noch keine verifizierten Messungen.</p>
+<p id="model-last-drive" style="white-space:pre-line"></p>
+<p id="model-last-efficiency" style="white-space:pre-line"></p>
 </div>
 <div class="model-disclaimer">Die Werte sind eine nachvollziehbare Vorschau-Rechnung, keine gemessene Fahrzeugtelemetrie. Das HTML führt noch kein automatisches Lernen aus; dafür ist die SmartCharge-Logik in IP-Symcon zuständig.</div>
 <button class="full-button" id="model-close" type="button">Verstanden</button>
@@ -416,6 +420,10 @@ __LUNA_IMAGE_VISIBILITY__
     $('decision-hint').textContent=s.reason||'Keine Regelentscheidung';
     $('regulator-current').textContent=fmt(s.targetCurrent)+' A';
     $('live-forecast').textContent=number(s.forecastAcKwh)?fmt(s.forecastAcKwh,1)+' kWh':'\u2014';
+    $('forecast-source-name').textContent=s.forecastSource||'Keine';
+    $('forecast-source-status').textContent=(s.energyManager&&s.energyManager.configured)
+      ? (s.energyManager.status||'Eingang noch nicht verfuegbar')
+      : 'Ohne Energiemanager: DWD mit pauschaler Hausgrundlast';
     $('live-control-note').textContent=s.isLive?'LIVE: Die Wallbox kann gesteuert werden.':'SIMULATION: Es werden keine Befehle an die Wallbox gesendet.';
     $('data-quality-label').textContent=s.sensorsFresh?'Messwerte aktuell':'Messwerte pr\u00fcfen';
     $('pause-live').textContent=s.paused?'\u25b6 Ladung fortsetzen':'\u23f8 Laden pausieren';
@@ -474,6 +482,17 @@ __LUNA_IMAGE_VISIBILITY__
     else {const effective=ac*efficiency;$('model-added-calc').textContent=fmt(ac,2)+' kWh AC \u00d7 '+fmt(efficiency*100,1)+' % = '+fmt(effective,2)+' kWh im Akku\n'+fmt(effective,2)+' kWh \u00f7 '+fmt(cons,1)+' kWh/100 km \u00d7 100 = '+fmt(effective/cons*100,1)+' km.\nAngezeigter Wert: '+(number(est.gainKm)?fmt(est.gainKm):'\u2014')+' km.';}
     $('model-energy-source').textContent=state.active?.meterValid?'Grundlage: AC-kWh aus der von SmartCharge erkannten Ladesitzung.':'AC-Messung ist derzeit nicht verifiziert. Zus\u00e4tzliche Reichweite kann ungenau oder nicht verf\u00fcgbar sein.';
     $('model-learning-count').textContent='Lernbasis: '+driving+' plausible Fahrabschnitte und '+effSamples+' verifizierte Effizienzmessungen. F\u00fcr beide Werte wird der neue Stichprobenwert mit 20 % gewichtet; 80 % bleiben vom bisherigen Sch\u00e4tzwert erhalten.';
+    const evidence=state.learningEvidence||{}, drive=evidence.lastDrive||null, eta=evidence.lastEfficiency||null;
+    $('model-last-drive').textContent=drive
+      ? 'Letzte verwertete Fahrt: '+fmt(drive.km)+' km, Akku '+fmt(drive.socBefore,1)+' % \u2192 '+fmt(drive.socAfter,1)+' %.\n'+
+        fmt(drive.deltaSocPct,1)+' % \u00d7 '+fmt(capacity,1)+' kWh / '+fmt(drive.km)+' km \u00d7 100 = '+fmt(drive.sampleKwh100,2)+' kWh/100 km.\n'+
+        'Neuer Teilwert: 80 % \u00d7 '+fmt(drive.priorKwh100,2)+' + 20 % \u00d7 '+fmt(drive.sampleKwh100,2)+' = '+fmt(drive.resultKwh100,2)+' kWh/100 km.'
+      : 'Fahrverbrauch: Noch kein belegbarer Vergleich aus zwei Kilometerst\u00e4nden und echten Akku-Ablesungen nach einer Fahrt.';
+    $('model-last-efficiency').textContent=eta
+      ? 'Letzter gemessener Ladevorgang: '+fmt(eta.acKwh,2)+' kWh AC, Akku +'+fmt(eta.deltaSocPct,1)+' %.\n'+
+        fmt(eta.deltaSocPct,1)+' % \u00d7 '+fmt(capacity,1)+' kWh / '+fmt(eta.acKwh,2)+' kWh AC = '+fmt(eta.sampleFraction*100,1)+' % Effizienz.\n'+
+        'Neuer Teilwert: 80 % \u00d7 '+fmt(eta.priorFraction*100,1)+' % + 20 % \u00d7 '+fmt(eta.sampleFraction*100,1)+' % = '+fmt(eta.resultFraction*100,1)+' %.'
+      : 'Ladeeffizienz: Noch kein plausibles Paar aus echten Akku-SoC-Werten und unverf\u00e4lschten AC-kWh.';
     const disclaimer=$('model-content').querySelector('.model-disclaimer');
     if(disclaimer)disclaimer.textContent='Werte werden aus deinen echten Eingaben und den Symcon-Lademesswerten gesch\u00e4tzt. Ohne Fahrzeug-API ist dies keine direkte Akku-Telemetrie.';
     const method=$('model-content').querySelector('.model-method .section-title');

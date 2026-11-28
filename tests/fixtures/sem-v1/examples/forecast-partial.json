@@ -1,0 +1,462 @@
+{
+  "schemaVersion": 1,
+  "producer": "SymconEnergyManager",
+  "forecastId": "example-20261129-1035-partial",
+  "generatedAt": 1795944900,
+  "validUntil": 1795945800,
+  "timezone": "Europe/Berlin",
+  "consumerId": "smartcharge-main",
+  "status": "partial",
+  "budgetKind": "advisory",
+  "houseScope": "excluding_managed_flexible_and_storage",
+  "storagePolicy": "pv_charge_priority_no_flex_discharge",
+  "isExample": true,
+  "horizonStart": 1795944900,
+  "horizonEnd": 1796031300,
+  "issues": [
+    "pv_interval_missing"
+  ],
+  "sources": [
+    {
+      "role": "pv",
+      "updatedAt": 1795944780,
+      "status": "degraded"
+    },
+    {
+      "role": "house",
+      "updatedAt": 1795944840,
+      "status": "ok"
+    },
+    {
+      "role": "storage",
+      "updatedAt": 1795944880,
+      "status": "ok"
+    },
+    {
+      "role": "other_flexible",
+      "updatedAt": 1795944840,
+      "status": "ok"
+    }
+  ],
+  "slots": [
+    {
+      "startTs": 1795944900,
+      "endTs": 1795946400,
+      "pvW": 4000,
+      "houseW": 1200,
+      "storageChargeW": 1500,
+      "storageNeedWh": 4000.0,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": 1000,
+      "availableFlexibleWh": 416.667,
+      "valid": true,
+      "quality": "estimated",
+      "issues": []
+    },
+    {
+      "startTs": 1795946400,
+      "endTs": 1795950000,
+      "pvW": 6000,
+      "houseW": 1200,
+      "storageChargeW": 1500,
+      "storageNeedWh": 3375.0,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": 3000,
+      "availableFlexibleWh": 3000.0,
+      "valid": true,
+      "quality": "estimated",
+      "issues": []
+    },
+    {
+      "startTs": 1795950000,
+      "endTs": 1795953600,
+      "pvW": 5500,
+      "houseW": 1400,
+      "storageChargeW": 1000,
+      "storageNeedWh": 1875.0,
+      "otherFlexibleW": 700,
+      "safetyMarginW": 300,
+      "availableFlexibleW": 2100,
+      "availableFlexibleWh": 2100.0,
+      "valid": true,
+      "quality": "estimated",
+      "issues": []
+    },
+    {
+      "startTs": 1795953600,
+      "endTs": 1795957200,
+      "pvW": null,
+      "houseW": 1500,
+      "storageChargeW": null,
+      "storageNeedWh": 875.0,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "pv_interval_missing"
+      ]
+    },
+    {
+      "startTs": 1795957200,
+      "endTs": 1795960800,
+      "pvW": 2000,
+      "houseW": 1800,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1795960800,
+      "endTs": 1795964400,
+      "pvW": 700,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1795964400,
+      "endTs": 1795968000,
+      "pvW": 100,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1795968000,
+      "endTs": 1795971600,
+      "pvW": 0,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1795971600,
+      "endTs": 1795975200,
+      "pvW": 0,
+      "houseW": 2300,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1795975200,
+      "endTs": 1795978800,
+      "pvW": 0,
+      "houseW": 2000,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1795978800,
+      "endTs": 1795982400,
+      "pvW": 0,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1795982400,
+      "endTs": 1795986000,
+      "pvW": 0,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1795986000,
+      "endTs": 1795989600,
+      "pvW": 0,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1795989600,
+      "endTs": 1795993200,
+      "pvW": 0,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1795993200,
+      "endTs": 1795996800,
+      "pvW": 0,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1795996800,
+      "endTs": 1796000400,
+      "pvW": 0,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1796000400,
+      "endTs": 1796004000,
+      "pvW": 0,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1796004000,
+      "endTs": 1796007600,
+      "pvW": 0,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1796007600,
+      "endTs": 1796011200,
+      "pvW": 0,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1796011200,
+      "endTs": 1796014800,
+      "pvW": 0,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1796014800,
+      "endTs": 1796018400,
+      "pvW": 0,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1796018400,
+      "endTs": 1796022000,
+      "pvW": 100,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1796022000,
+      "endTs": 1796025600,
+      "pvW": 600,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1796025600,
+      "endTs": 1796029200,
+      "pvW": 1800,
+      "houseW": 900,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    },
+    {
+      "startTs": 1796029200,
+      "endTs": 1796031300,
+      "pvW": 4000,
+      "houseW": 1200,
+      "storageChargeW": null,
+      "storageNeedWh": null,
+      "otherFlexibleW": 0,
+      "safetyMarginW": 300,
+      "availableFlexibleW": null,
+      "availableFlexibleWh": null,
+      "valid": false,
+      "quality": "unavailable",
+      "issues": [
+        "storage_path_unknown"
+      ]
+    }
+  ]
+}

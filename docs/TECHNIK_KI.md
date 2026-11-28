@@ -1,3 +1,19 @@
+# Ergänzung v1.2.6 – SEM-v1
+
+SmartCharge konsumiert optional `SEM_GetForecast($energyManagerInstanceId, $consumerId)` nach dem vollständigen `schemaVersion=1`-Vertrag (separat als ZIP geliefert). **Getter nur im Tick**, alle anderen Lesewege nutzen `SEMForecastCache` (Symcon-Attribut, nur bei geänderten Snapshots aktualisiert). `libs/SemForecastV1.php` ist strikt getrennt vom alten `libs/EnergyManagerForecast.php`. Quelle wird getrennt ausgewählt: direkte SEM-v1-Instanz bei `EnergyManagerInstanceID>0`; andernfalls optional Legacy-Stringvariable; bei fehlender oder unzureichender Quelle vollständiger DWD-Fallback, keine Vermischung von Netto-Budget und Brutto-PV. Fehlende SEM-Providerfunktion ist im Moment normal. `ForecastSource`, `EnergyManagerCoverage`, `EnergyManagerSnapshot` und `EnergyManagerStatus` helfen der Diagnose. `SEMControlVerified` ist zusätzlicher Hardware-Live-Gate, default AUS. Siehe `docs/SEM_V1_Integration.md` und `docs/RELEASE_1_2_6.md`.
+
+---
+
+# Aktueller Entwicklungspunkt v1.2.5 (Build 11)
+
+Vorhandene Instanz `14264` und Modul-GUID unveraendert, API `12864`, DWD `40062`. Neu: `libs/EnergyManagerForecast.php`, `libs/ChargingPlan.php`; optionale `EnergyManagerForecastJsonID`, `EnergyManagerMaxAgeS`, `EnergyManagerUseForPlanning=false`, `EnergyManagerControlVerified=false`; neue Output-Variablen `EnergyManagerStatus`, `EnergyManagerEvKwh`, `PlanPreview`.
+
+Bei `EnergyManagerUseForPlanning=false` bleibt die bestehende DWD-/Reglerlogik (ForecastJsonID=40062) **identisch**; Energiemanager-Prognose wird nur als Vorschau berechnet. Bei Aktivierung: stundenweise 6-A-taugliche PV-Ladeenergie vom Energiemanager fuer Forecast verwendet, bei fehlender/unguel­tiger Quelle DWD-Fallback. Mit aktiviertem Energiemanager-Zweig verhindert `EnergyManagerControlVerified=false` zusaetzlich die Live-Steuerung. Keine zweite Cloud-Verbindung, keine mehrfachen Stellbefehle. Details: `docs/ENERGIEMANAGER_SCHNITTSTELLE_v1.md`, `docs/RELEASE_1_2_5.md`.
+
+`VehicleModel::learn()` behaelt bisherige Formel. Neue read-only `learningEvidence()` liefert letzte verwertete Stichprobe und Zwischenergebnisse (80/20) fuer das bestehende Popup unter Ladungen. UI-Design sonst nicht veraendert. `buildPayload()` enthaelt `energyManager`, `planning`, `forecastSource`, `dwdForecastAcKwh`, `learningEvidence`. Dynamik-/Abfahrtsgarantie ist weiterhin heuristisch, nicht formal garantiert. Tests: `tests/test_energy_manager.php`, `tests/run_tests.php`, `tests/mock_module.php`, `tests/test_ui_v125.py`.
+
+---
+
 # TECHNISCHE UEBERGABE - SmartCharge v1.2.0 (23.11.2026)
 
 ## Neue Architektur

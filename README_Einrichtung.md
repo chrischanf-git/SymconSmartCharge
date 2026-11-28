@@ -1,3 +1,23 @@
+# Aktueller Stand: Luna SmartCharge v1.2.6 (Build 12)
+
+**29.11.2026: Neuer SEM-v1-Adapter nach dem bereitgestellten Schnittstellenvertrag.** Die komplette Anleitung für die neue Verbindung und die neuen Einstellungen steht in [`docs/SEM_V1_Integration.md`](docs/SEM_V1_Integration.md). Die **bestehende SmartCharge-Instanz `14264` nicht löschen** und die DWD-Brücke `ForecastJsonID=40062` erhalten. Die Smartphone-UI wurde bis auf eine zusätzliche Prognosequellenanzeige im Detailbereich **nicht verändert**. Der Energiemanager-Getter `SEM_GetForecast` ist laut Vertrag noch nicht implementiert; die Anbindung kann bis dahin nur auf Provider-Seite vorbereitet werden. Live-Steuerung bleibt AUS.
+
+Der neue GitHub-Patch benötigt insbesondere die **neue** Datei `libs/SemForecastV1.php`, geänderte `SmartCharge/module.php`, `SmartCharge/form.json`, `SmartCharge/module.html`, `Dashboard/module.html` und `library.json` (v1.2.6 / Build 12). Ein alter Ordner `previews/` darf weiterhin nicht im Repository-Hauptverzeichnis liegen. Kein zweites SmartCharge-Modul / keine zweite Hauptinstanz erstellen.
+
+---
+
+# Aktueller Stand: Luna SmartCharge v1.2.5 (Build 11)
+
+**Wichtige Ausgangsinstallation:** SmartCharge-Instanz `14264` (`luna`), Charge-Amps-Kategorie `25848`, vorhandenes API-Skript `12864`; die **funktionierende Smartphone-Oberfläche v1.2.4** bleibt im Layout erhalten. DWD-PV-Prognosebrücke `ForecastJsonID = 40062` bleibt angeschlossen. `LiveControl` bis zum abgesicherten Praxistest **AUS**.
+
+**Neu:** Optionale, ressourcenschonende Stunden-Schnittstelle zum parallel entstehenden Energiemanager. Wenn dieser noch keine Prognose-Stringvariable hat, **nichts weiter konfigurieren**: `EnergyManagerForecastJsonID = 0`, `EnergyManagerUseForPlanning = AUS`. Das bestehende DWD-Verhalten bleibt bestehen. Die Schnittstelle ist in `docs/ENERGIEMANAGER_SCHNITTSTELLE_v1.md` genau spezifiziert, einschließlich WP/Hauslast-Vermeidung der Doppelzählung und Speicherpriorität. Außerdem zeigen die Detailinformationen des lernenden Fahrzeugmodells jetzt den letzten tatsächlich verwerteten Messwert und seine Formel.
+
+**Update:** Aus `SmartCharge_v1_2_5_GitHub_Update.zip` die Dateien in den **bestehenden GitHub-Repository-Pfaden** neu hochladen/ersetzen, committen, in **IP-Symcon → Kern-Instanzen → Modules** aktualisieren. **Instanz 14264 nicht löschen.** Bei Bedarf `IPS_ApplyChanges(14264)` ausführen und die Smartphone-Kachel neu laden. In der Instanzkonfiguration steht dann `v1.2.5`; unter **Details → Einstellungen & Design** `UI v1.2.5`. Neu erscheinen im Objektbaum `EnergyManagerStatus`, `EnergyManagerEvKwh` und `PlanPreview`.
+
+Der neue Energiemanager wird **nur gelesen**. Solange die neue Quelle nicht ausdrücklich zur Ladeplanung freigegeben ist, hat sie **keinen Einfluss auf Ladestrom oder Abfahrtslogik**. Wird sie zur Ladeplanung aktiviert, ist eine **zusätzliche, getrennte Live-Freigabe** erforderlich. Normales dynamisches Lastmanagement und Hardwareabsicherung bleiben unabhängig. Details und Tests: `docs/RELEASE_1_2_5.md`.
+
+---
+
 > **Update v1.2.3:** Korrigierte Versionsmetadaten und reduzierte Smartphone-Kopfzeile. Details siehe `docs/RELEASE_1_2_3.md`.
 
 # SmartCharge v1.2.0 - Smartphone und Dashboard separat
