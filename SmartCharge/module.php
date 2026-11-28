@@ -85,8 +85,8 @@ class LunaSmartCharge extends IPSModule
         $photoUri = LunaUiTheme::photoUri($theme, __DIR__ . '/../imgs/renault-twingo-2026.webp');
         $data = $this->buildPayload($this->state(), time());
         $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE);
-        return str_replace(['__LUNA_PHOTO__', '__LUNA_INITIAL__', '__LUNA_DEMO__', '__LUNA_THEME_CSS__'],
-            [$photoUri, $json ?: '{}', 'false', LunaUiTheme::css($theme)], $html);
+        return str_replace(['__LUNA_PHOTO__', '__LUNA_INITIAL__', '__LUNA_DEMO__', '__LUNA_THEME_CSS__', '__LUNA_IMAGE_VISIBILITY__', '__LUNA_UI_MODE__'],
+            [$photoUri, $json ?: '{}', 'false', LunaUiTheme::css($theme), !empty($theme['UiShowPhoto']) ? '' : '.hero-image{display:none!important}', (($theme['UiMode'] ?? 'dark') === 'light' ? 'light' : 'dark')], $html);
     }
 
     /** Read-only JSON bridge for the separately installed Dashboard instance. */

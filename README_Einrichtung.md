@@ -235,3 +235,7 @@ Alternatives Beispiel: `[ {"time":"2026-11-23T11:00:00+01:00", "pvW":4500}, {"ti
 - Nur Anzeige, Design und Abfahrtsvorauswahl wurden angepasst. Der Cloud-/API-Zugriff und die Sicherheitsfreigaben bleiben unveraendert. Die Live-Steuerung bitte weiterhin deaktiviert lassen, bis alle Eingangs- und Phasenpruefungen abgeschlossen sind.
 
 Die gewaehlte Abfahrtsuhrzeit (z.B. 06:30) bleibt bei automatischer Datumswahl erhalten. Im Abfahrtsdialog kann die automatische Tageswahl aktiv bleiben, waehrend nur die Uhrzeit geaendert wird.
+
+## Update v1.2.4: Smartphone layout actually replaced
+
+This release installs the reduced mobile HTML preview as the **real** `SmartCharge/module.html` tile. Prior releases updated the version label and some effects but did not include the complete agreed prototype. Keep the existing controller instance (for example 14264); do not create a new one. Upload the four changed files in their exact GitHub paths, update the library, and reopen the visualization. The Settings page of the new smartphone tile says `UI v1.2.4`. The dashboard is an independent, unchanged module.

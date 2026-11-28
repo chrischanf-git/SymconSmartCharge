@@ -2,7 +2,7 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "Luna SmartCharge v1.2.3 - Smartphone-UI aktualisiert, Status-Glow gruen/gelb/blau. Automatische Wallbox-Steuerung bleibt standardmaessig deaktiviert."
+      "caption": "Luna SmartCharge v1.2.4 - aktualisierte Smartphone-UI aus HTML-Vorschau, echte Symcon-Daten. Laderegler unveraendert; Live-Modus bleibt aus."
     },
     {
       "type": "NumberSpinner",

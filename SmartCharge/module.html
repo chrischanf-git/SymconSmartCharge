@@ -1,300 +1,581 @@
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--bg:#0b100f;--surface:#151d1a;--surface2:#19251e;--line:#304137;--text:#eff7f1;--muted:#91a59b;--accent:#47e19c;--mint:var(--accent);--accent-ink:#09231b;--radius:20px;--border-size:1px;--card-gap:13px;--photo-height:220px;--photo-fit:cover;--photo-pos:center}
-*{box-sizing:border-box} html,body{margin:0;min-height:100%;font:14px/1.48 -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;color:var(--text);background:var(--tile)}
-button,input,select{font:inherit} button{cursor:pointer;touch-action:manipulation}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.app{width:min(100%,490px);margin:0 auto;padding:17px 15px 102px;background:var(--bg)}
 
+    :root{--tile:#09110e;--accent:#3ed9a3;--bg:#09110e;--panel:#151f1a;--panel-soft:#101914;--panel-dark:#0b1410;--stroke:#2b4237;--text:#eff6f1;--muted:#98ada2;--subtle:#6c8778;--warn:#efc16c;--radius:17px;--gap:12px;--shadow:0 16px 55px rgba(0,0,0,.24)}
+    *{box-sizing:border-box}
+    html{height:100%;-webkit-text-size-adjust:100%}
+    body{margin:0;min-height:100%;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);background:var(--bg);font-size:14px;line-height:1.42}
+    button,input,select{font:inherit}
+    button{cursor:pointer;touch-action:manipulation}
+    button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    .svg{width:19px;height:19px;display:inline-block;flex:none;stroke:currentColor;stroke-width:1.85;fill:none;stroke-linecap:round;stroke-linejoin:round}
+    .svg.sm{width:16px;height:16px}
+    .preview-side{display:none}
+    .phone{display:flex;flex-direction:column;min-height:100dvh;height:100dvh;overflow:hidden;max-width:480px;margin:0 auto;background:var(--bg)}
+    .scroll-area{padding-top:calc(10px + env(safe-area-inset-top,0px));flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--stroke) transparent}
+    .page{padding:0 16px 20px;display:none;animation:fade .15s ease}.page.active{display:block}@keyframes fade{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:none}}
+    .top-status{display:flex;align-items:center;gap:8px;min-height:38px;padding:9px 12px;margin-bottom:12px;border:1px solid var(--stroke);border-radius:12px;background:var(--panel-soft);font-size:12px;font-weight:650}
+    .status-dot{height:7px;width:7px;border-radius:99px;background:var(--accent);flex:none}.status-dot.muted{background:var(--muted)}
+    .status-meta{font-weight:450;color:var(--muted)}.top-status .clock{margin-left:auto;color:var(--muted);font-weight:500;font-size:11px;white-space:nowrap}
+    .card{background:var(--panel);border:1px solid var(--stroke);border-radius:var(--radius);overflow:hidden;margin-bottom:var(--gap)}
+    .card-pad{padding:12px 14px}
+    /* Ruhiger Glow ausschliesslich an der ersten Fahrzeugkarte; keine Daueranimation. */
+    .hero-card{border-color:var(--stroke);position:relative;--charge-halo:transparent;--charge-edge:var(--stroke);--charge-color:var(--accent);transition:border-color .22s ease,box-shadow .22s ease}
+    .hero-card[data-charge-state="charging"]{--charge-color:#3ed9a3;--charge-edge:rgba(62,217,163,.42);--charge-halo:rgba(62,217,163,.19)}
+    .hero-card[data-charge-state="paused"]{--charge-color:#f1c65b;--charge-edge:rgba(241,198,91,.44);--charge-halo:rgba(241,198,91,.17)}
+    .hero-card[data-charge-state="finished"]{--charge-color:#79b5ff;--charge-edge:rgba(121,181,255,.44);--charge-halo:rgba(121,181,255,.18)}
+    .hero-card[data-charge-state="charging"],.hero-card[data-charge-state="paused"],.hero-card[data-charge-state="finished"]{border-color:var(--charge-edge);box-shadow:0 0 0 1px var(--charge-edge),0 0 17px 2px var(--charge-halo)}
+    .hero-card[data-charge-state] .hero-state,.hero-card[data-charge-state] .hero-state .status-dot{color:var(--charge-color)}
+    .hero-card[data-charge-state] .hero-state .status-dot{background:var(--charge-color)}
+    .top-status[data-charge-state="charging"] .status-dot{background:#3ed9a3}
+    .top-status[data-charge-state="paused"] .status-dot{background:#f1c65b}
+    .top-status[data-charge-state="finished"] .status-dot{background:#79b5ff}
+    .top-status[data-charge-state="ready"] .status-dot{background:var(--muted)}
+    .status-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+    .status-picks button{min-height:44px;border:1px solid var(--stroke);border-radius:11px;background:var(--panel-dark);color:var(--text);font-size:12px;font-weight:700;text-align:center}
+    .status-picks button[aria-pressed="true"]{border-color:var(--accent);background:var(--panel-soft);outline:1px solid var(--accent)}
+    .hero-image{height:132px;position:relative;background:#073b30;overflow:hidden}
+    .hero-image img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 51%}
+    .hero-image:after{content:"";pointer-events:none;position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,16,12,.37) 0%,transparent 50%,rgba(5,16,12,.08) 100%)}
+    .hero-state{position:absolute;z-index:1;font-size:10px;font-weight:700;letter-spacing:.06em;border-radius:99px;padding:5px 10px;background:rgba(7,18,15,.78);backdrop-filter:blur(8px);right:11px;bottom:11px;display:flex;align-items:center;gap:6px;color:var(--accent)}
+    .hero-state .status-dot{height:6px;width:6px}
+    .vehicle-body{padding:10px 13px 11px}
+    .row{display:flex;align-items:center;justify-content:space-between;gap:12px}.row.top{align-items:flex-start}
+    .eyebrow{font-size:10px;letter-spacing:.105em;text-transform:uppercase;font-weight:650;color:var(--muted)}
+    .link-btn{color:var(--accent);font-size:12px;font-weight:700;border:0;background:transparent;padding:6px 0 6px 8px;white-space:nowrap;min-height:44px;margin:-6px 0}
+    .link-btn:hover{text-decoration:underline}
+    .vehicle-stats{display:grid;grid-template-columns:.91fr 1.09fr;gap:16px;align-items:end;margin-top:6px}
+    .stat-number{font-size:32px;line-height:1.07;font-weight:750;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
+    .stat-number small{font-size:14px;letter-spacing:0;font-weight:550;color:var(--muted);margin-left:3px}
+    .stat-detail{font-size:11px;color:var(--muted);line-height:1.45;margin-top:5px;min-height:15px}
+    .stat-detail.accent{color:var(--accent);font-weight:650}
+    .range-track{height:5px;border-radius:20px;background:#2a4337;overflow:hidden;margin-top:7px}
+    .range-fill{display:block;height:100%;width:61%;background:var(--accent);border-radius:20px;transition:width .25s ease}
+    .measure-pair{margin-top:9px;padding-top:8px;border-top:1px solid var(--stroke);display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .measure-pair > div > span{display:block;color:var(--muted);font-size:11px}
+    .measure-pair b{display:block;margin-top:3px;font-size:15px;font-variant-numeric:tabular-nums;letter-spacing:-.15px}
+    .section-title{font-size:15px;font-weight:720;margin:0;letter-spacing:-.25px}.section-sub{font-size:11px;color:var(--muted);line-height:1.35}
+    .segmented{margin-top:8px;padding:4px;display:grid;grid-template-columns:1fr 1fr;background:var(--panel-dark);border:1px solid var(--stroke);border-radius:12px;gap:4px}
+    .segmented button{border:0;border-radius:9px;min-height:44px;color:var(--muted);font-size:12px;font-weight:750;background:transparent;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 6px;white-space:nowrap}
+    .segmented button[aria-pressed="true"]{color:var(--accent-ink);background:var(--accent)}
+    .segmented button:not([aria-pressed="true"]):hover{color:var(--text);background:#21342a}
+    .help-line{font-size:11px;color:var(--muted);margin:6px 2px 0}
+    .trip-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .trip-date{font-size:17px;font-weight:720;letter-spacing:-.45px;margin:3px 0 0}
+    .sub-button{background:#173c2f;color:var(--accent);border:1px solid #285a45;padding:0 12px;min-height:44px;border-radius:10px;font-size:11px;font-weight:750;white-space:nowrap}
+    .trip-track{height:6px;border-radius:9px;background:#2b4036;margin:9px 0 7px;overflow:hidden}.trip-track span{display:block;background:var(--accent);height:100%;width:72%;border-radius:9px}
+    .trip-meta{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:11px}.trip-meta strong{color:var(--text);font-weight:650}
+    .big-row{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;text-align:left;padding:0 15px;border:1px solid var(--stroke);border-radius:var(--radius);background:var(--panel);color:var(--text);font-size:13px;font-weight:700;letter-spacing:-.08px}
+    .big-row .row-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#1d4234;color:var(--accent)}
+    .big-row .chevron{margin-left:auto;color:var(--accent)}
+    .big-row:hover{border-color:#4a7f65}
+    .tabbar{display:grid;grid-template-columns:repeat(3,1fr);flex:none;gap:4px;padding:7px 10px calc(7px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--stroke);background:#0d1712;z-index:3}
+    .tabbar button{border:0;background:transparent;border-radius:11px;min-height:55px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--muted);font-size:10px;font-weight:720;letter-spacing:.035em}
+    .tabbar button .svg{width:19px;height:19px}
+    .tabbar button.active{background:#173d2e;color:var(--accent)}
+    .page-title{font-size:22px;letter-spacing:-.6px;font-weight:760;margin:5px 0 16px}
+    .page-kicker{color:var(--accent);font-size:10px;letter-spacing:.09em;text-transform:uppercase;font-weight:700;margin:8px 0 0}
+    .data-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+    .data-box{border:1px solid var(--stroke);border-radius:12px;padding:12px;background:var(--panel-dark);min-width:0}
+    .data-box .dlabel{font-size:11px;color:var(--muted);display:block}
+    .data-box strong{font-size:22px;letter-spacing:-.5px;display:block;margin-top:5px;white-space:nowrap}
+    .data-box strong small{font-size:11px;color:var(--muted);font-weight:500}
+    .decision{background:#0c1812;border-radius:11px;border:1px solid var(--stroke);border-left:3px solid var(--accent);padding:13px;margin:12px 0}
+    .decision strong{color:var(--accent);display:block;font-size:13px}.decision p{margin:4px 0 0;color:var(--muted);font-size:11px}
+    .detail-split{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.detail-split .caption{font-size:11px;color:var(--muted)}.detail-split strong{display:block;font-size:21px;margin-top:5px}
+    .note{font-size:11px;color:var(--muted);margin-top:10px}.note.warn{color:var(--warn)}
+    .charging-list{display:grid;gap:10px}.charging-list button{display:flex;align-items:center;gap:8px;text-align:left;width:100%;background:var(--panel);color:var(--text);border:1px solid var(--stroke);border-radius:14px;padding:13px;min-height:82px}
+    .charging-list button:hover{border-color:#478167}.charge-info{flex:1;min-width:0}.charge-info small{display:block;color:var(--muted);font-size:11px}.charge-info strong{display:block;font-size:19px;margin:5px 0 2px}.charge-end{color:var(--accent);font-size:12px;font-weight:700;text-align:right;white-space:nowrap}
+    .total-row{display:flex;justify-content:space-between;align-items:center;gap:8px}.total-row strong{color:var(--accent);font-size:23px}
+    .model-metric{color:var(--accent);font-size:21px;font-weight:760;letter-spacing:-.3px;margin:7px 0 0}
+    .model-trigger{display:block;width:100%;text-align:left;padding:0;border:0;background:transparent;color:var(--text);min-height:98px}
+    .model-trigger .row{align-items:center}
+    .model-trigger .model-metric{display:block}
+    .model-trigger .note{display:block}
+    .model-trigger .chevron{margin-left:auto;color:var(--accent)}
+    .model-trigger:hover .chevron{transform:translateX(3px)}
+    .model-trigger .model-kicker{margin-top:7px}
+    .model-summary{border:1px solid var(--stroke);background:var(--panel-dark);border-radius:12px;padding:12px;margin-top:11px}
+    .model-summary .row{gap:8px}
+    .model-summary b{color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+    .model-summary p{color:var(--muted);font-size:12px;line-height:1.55;margin:8px 0 0}
+    .model-headline{font-size:12px;font-weight:750;margin:18px 0 5px;color:var(--text)}
+    .model-formula{white-space:pre-line;display:block;padding:10px 11px;background:#0a1510;border-radius:9px;border:1px solid var(--stroke);font-size:12px;line-height:1.6;font-variant-numeric:tabular-nums;color:#dceee2;overflow-wrap:anywhere;margin-top:9px}
+    .model-disclaimer{margin:15px 0 4px;border-left:3px solid var(--warn);border-radius:4px;padding:7px 10px;background:rgba(239,193,108,.07);font-size:11px;color:#e6ce99;line-height:1.55}
+    .model-method{border-top:1px solid var(--stroke);margin-top:16px;padding-top:13px}
+    .model-method p{font-size:12px;color:var(--muted);margin:5px 0 11px;line-height:1.6}
+    .model-method strong{color:var(--text)}
+    .back-link{min-height:44px;border:none;background:transparent;color:var(--accent);font-weight:700;padding:5px 0;display:inline-flex;align-items:center;gap:6px}
+    .setting-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border-bottom:1px solid var(--stroke)}.setting-row:last-child{border-bottom:0}.setting-row span{font-size:12px}.setting-row strong{font-size:12px;color:var(--accent)}
+    .toggle{appearance:none;width:44px;height:26px;border-radius:99px;background:#34453c;position:relative;cursor:pointer;flex:none;transition:background .2s}
+    .toggle:checked{background:var(--accent)}.toggle:before{content:"";position:absolute;width:18px;height:18px;top:4px;left:4px;background:#fff;border-radius:50%;transition:transform .2s}.toggle:checked:before{transform:translateX(18px);background:#09251a}
+    .color-options{display:flex;gap:11px;flex-wrap:wrap;margin:14px 0}.color-options button{width:44px;height:44px;border-radius:100%;border:2px solid transparent;outline:2px solid transparent;outline-offset:3px}.color-options button.selected{outline-color:var(--text)}
+    .range-setting{width:100%;accent-color:var(--accent);margin-top:9px;min-height:28px}
+    .select,.field{width:100%;background:#0b1410;border:1px solid #385045;color:var(--text);border-radius:11px;min-height:47px;padding:11px 12px;font-size:15px;outline-offset:1px}
+    .field:focus,.select:focus{border-color:var(--accent)}.file-field{max-width:100%;font-size:12px;padding:8px}.file-field::file-selector-button{border:0;border-radius:7px;background:#28533f;color:var(--text);min-height:32px;padding:5px 8px;margin-right:9px}
+    .form-label{display:block;margin:15px 0 6px;color:var(--muted);font-size:11px;font-weight:650;letter-spacing:.065em;text-transform:uppercase}
+    .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .vehicle-pair>div{min-width:0;display:flex;flex-direction:column}
+    .vehicle-pair .form-label{min-height:31px;display:flex;align-items:flex-end}
+    .extra-dates{grid-template-columns:1fr}
+    .extra-dates>div{min-width:0}
+    .check-row{display:flex;gap:11px;align-items:center;margin-top:13px;padding:12px;background:var(--panel-dark);border:1px solid var(--stroke);border-radius:11px;color:var(--text);font-size:12px;line-height:1.45;min-height:52px;cursor:pointer}
+    .check-row input{flex:none;width:19px;height:19px;accent-color:var(--accent)}
+    .form-extras{margin-top:12px;border:1px solid var(--stroke);border-radius:11px;padding:0 12px 11px;background:var(--panel-dark)}
+    .form-extras summary{min-height:50px;display:flex;gap:8px;justify-content:space-between;align-items:center;cursor:pointer;font-size:12px;font-weight:700;color:var(--text);list-style:none}
+    .form-extras summary::-webkit-details-marker{display:none}
+    .form-extras summary:before{content:'+';font-size:20px;font-weight:400;color:var(--accent)}
+    .form-extras[open] summary:before{content:'−'}
+    .form-extras summary span{font-size:10px;color:var(--muted);font-weight:500;margin-left:auto}
+    .form-note{color:var(--muted);font-size:11px;line-height:1.5;margin:12px 0 0}
+    @media (max-width:360px){.vehicle-pair{grid-template-columns:1fr}.vehicle-pair .form-label{min-height:auto}}
+    .full-button{width:100%;min-height:50px;border-radius:12px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:780;font-size:13px;margin-top:18px}
+    .outline-button{width:100%;min-height:50px;border-radius:12px;border:1px solid var(--stroke);background:transparent;color:var(--text);font-weight:650;font-size:13px;margin-top:9px}
+    .dialog-layer{position:fixed;inset:0;background:rgba(0,0,0,.68);display:none;z-index:100;align-items:end;justify-content:center;padding:0;backdrop-filter:blur(3px)}.dialog-layer.open{display:flex}
+    .sheet{background:#131e18;border:1px solid var(--stroke);border-radius:22px 22px 0 0;width:100%;max-width:500px;max-height:92dvh;overflow:auto;padding:16px 18px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -18px 50px rgba(0,0,0,.32)}
+    .sheet-handle{width:38px;height:4px;border-radius:99px;background:#476453;margin:0 auto 12px}.sheet-head{position:sticky;top:-16px;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#131e18;padding:7px 0 6px}.sheet-head h2{font-size:20px;letter-spacing:-.5px;margin:0}.icon-btn{width:44px;height:44px;display:grid;place-items:center;background:transparent;color:var(--muted);border:0;border-radius:10px}
+    .sheet-description{font-size:12px;color:var(--muted);margin:7px 0 4px}
+    .toast{position:fixed;z-index:150;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:#213d2e;border:1px solid #3d8665;padding:11px 17px;border-radius:12px;color:var(--text);font-size:12px;font-weight:650;opacity:0;pointer-events:none;transition:all .2s;white-space:nowrap;max-width:calc(100vw - 30px);overflow:hidden;text-overflow:ellipsis}.toast.show{opacity:1;transform:translate(-50%,0)}
+    .mobile-visual-footer{font-size:11px;color:var(--muted);padding:9px 3px 0;text-align:center}
+    @media (max-width:360px){.page{padding:0 12px 16px}.hero-image{height:145px}.vehicle-body{padding:12px}.stat-number{font-size:29px}.vehicle-stats{gap:9px}.card-pad{padding:13px}.section-title{font-size:14px}.trip-date{font-size:15px}.segmented button{font-size:11px}}
+    @media (min-width:720px){body{background:radial-gradient(circle at 20% 10%,#132a1f 0%,#09120e 38%,#070c09 100%)}.showcase{min-height:100dvh;display:grid;grid-template-columns:260px 430px;gap:36px;justify-content:center;align-content:center;padding:28px 30px}.preview-side{display:block;align-self:center;max-width:260px}.preview-side .preview-logo{font-size:12px;letter-spacing:.1em;color:var(--accent);font-weight:750}.preview-side h1{font-size:30px;line-height:1.1;letter-spacing:-1.05px;margin:15px 0 12px}.preview-side p{color:var(--muted);font-size:13px;line-height:1.7}.preview-side .preview-link{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 14px;margin:10px 0;border-radius:12px;border:1px solid var(--stroke);color:var(--text);text-decoration:none;font-weight:650;font-size:13px}.preview-side .preview-link.active{border-color:#559a77;background:#193f2f;color:var(--accent)}.preview-side .preview-note{font-size:11px;margin-top:18px}.phone{height:min(870px,calc(100dvh - 56px));min-height:min(680px,calc(100dvh - 56px));border:1px solid #31493c;border-radius:28px;box-shadow:var(--shadow);overflow:hidden}.sheet{border-radius:22px;margin-bottom:20px}.dialog-layer{align-items:center;padding:24px}}
+    @media (min-width:720px) and (max-height:740px){.showcase{align-content:start}.phone{height:calc(100dvh - 56px);min-height:0}}
+    @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
+    /* Independent tile, page background and card surfaces; light mode is readable. */
+    .phone{background:var(--tile)}
+    .scroll-area{background:var(--bg)}
+    .tabbar{background:var(--tile)}
+    .design-color-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:13px;row-gap:2px}
+    .design-color-grid .design-color-option{display:flex;flex-direction:column;min-width:0}
+    .design-color-option input[type="color"]{width:100%;min-height:46px;border:1px solid var(--stroke);border-radius:10px;padding:4px;background:var(--panel);cursor:pointer}
+    .color-reset{min-height:44px;width:100%;margin-top:12px;border:1px solid var(--stroke);background:var(--panel-soft);border-radius:11px;color:var(--text);font-weight:650}
+    
+    html[data-theme="light"] .segmented button:not([aria-pressed="true"]):hover{background:var(--panel-soft)}
+    html[data-theme="light"] .sub-button{background:#e3f3ea;border-color:#aedbc5;color:var(--accent)}
+    html[data-theme="light"] .tabbar button.active{background:#d6eadc;color:var(--accent)}
+    html[data-theme="light"] .big-row .row-icon{background:#ddf2e5;color:var(--accent)}
+    html[data-theme="light"] .select,html[data-theme="light"] .field{background:var(--panel);border-color:var(--stroke);color:var(--text);color-scheme:light}
+    html[data-theme="light"] .model-formula{background:var(--panel-dark);color:var(--text)}
+    html[data-theme="light"] .model-disclaimer{color:#73580c}
+    html[data-theme="light"] .charging-list button{background:var(--panel)}
+    html[data-theme="light"] .hero-state{background:#102c24d9;color:#8df4c1}
+  
 
-.status-bar{display:flex;align-items:center;gap:8px;padding:11px 13px;border:var(--border-size) solid var(--line);border-radius:calc(var(--radius) - 6px);background:var(--surface);font-size:11px;color:var(--muted);margin-bottom:var(--card-gap);min-height:43px}.status-bar b{font-weight:800;color:var(--text)}.status-bar .right{margin-left:auto;font-size:10px;color:var(--muted)}.light{height:8px;width:8px;flex:0 0 auto;background:var(--accent);box-shadow:0 0 14px #42b88880;border-radius:50%}.light.warn{background:#e6b666}.light.bad{background:#ea786b}
-.screen:not(.active){display:none}.screen.active{display:flex;flex-direction:column;gap:var(--card-gap)}
-.vehicle,.card{background:var(--surface);border:var(--border-size) solid var(--line);border-radius:var(--radius);overflow:hidden}.card{padding:16px}
+:root{--panel:var(--surface);--panel-soft:var(--surface2);--panel-dark:var(--bg);--stroke:var(--line);--subtle:var(--muted);--gap:var(--card-gap)}
+html,body{height:100%;min-height:100%;background:var(--tile);margin:0;overflow:hidden}
+.phone{max-width:520px;min-height:100%;height:100%;border:0;border-radius:0;box-shadow:none;background:var(--bg)}
+.scroll-area{scrollbar-gutter:auto;padding-top:12px}
+.page{animation:none}
+.hero-image{height:var(--photo-height);aspect-ratio:auto;background:var(--panel-dark)}
+.hero-image img{object-fit:var(--photo-fit);object-position:center var(--photo-pos)}
+.card{border-width:var(--border-size);border-radius:var(--radius)}
+.sheet{max-height:88vh;overflow:auto}
+.model-formula{background:var(--panel-dark);color:var(--text)}
+@media(min-width:720px){html,body{background:var(--tile)}.phone{width:min(100%,520px);height:100%;min-height:100%;margin:0 auto;border:none;border-radius:0;box-shadow:none}.sheet{margin-bottom:0}}
+@media(max-width:360px){.page{padding-left:10px;padding-right:10px}.vehicle-stats{gap:8px}.hero-image{height:min(var(--photo-height),195px)}}
+__LUNA_THEME_CSS__
+__LUNA_IMAGE_VISIBILITY__
+.hero-card:not([data-charge-state="charging"]):not([data-charge-state="paused"]):not([data-charge-state="finished"]) .hero-state{color:#edfff5}
+:root{--panel:var(--surface);--panel-soft:var(--surface2);--panel-dark:var(--bg);--stroke:var(--line);--subtle:var(--muted);--gap:var(--card-gap)}
 
-/* LED-artiger Status-Halo nur fuer die Fahrzeugkarte; kein permanenter Animationstimer. */
-.vehicle{--charge-edge:var(--line);--charge-halo:transparent;transition:border-color .22s ease,box-shadow .22s ease}
-.vehicle[data-charge-state="charging"]{--charge-edge:rgba(62,217,163,.42);--charge-halo:rgba(62,217,163,.19)}
-.vehicle[data-charge-state="paused"]{--charge-edge:rgba(241,198,91,.44);--charge-halo:rgba(241,198,91,.17)}
-.vehicle[data-charge-state="finished"]{--charge-edge:rgba(121,181,255,.44);--charge-halo:rgba(121,181,255,.18)}
-.vehicle[data-charge-state="charging"],.vehicle[data-charge-state="paused"],.vehicle[data-charge-state="finished"]{border-color:var(--charge-edge);box-shadow:0 0 0 1px var(--charge-edge),0 0 17px 2px var(--charge-halo)}
-.vehicle[data-charge-state="charging"] .photo-state{color:#83efb8;border-color:rgba(62,217,163,.35)}
-.vehicle[data-charge-state="paused"] .photo-state{color:#f1c65b;border-color:rgba(241,198,91,.35)}
-.vehicle[data-charge-state="finished"] .photo-state{color:#79b5ff;border-color:rgba(121,181,255,.35)}
-.photo{position:relative;background:#073d32;height:var(--photo-height);overflow:hidden}.photo img{height:100%;width:100%;object-fit:var(--photo-fit);object-position:center var(--photo-pos);display:block}.photo:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,transparent 57%,#06140c60 100%)}
-.photo-label{position:absolute;top:13px;left:12px;z-index:2;color:white;font-size:10px;font-weight:850;letter-spacing:.06em;background:#10271ccf;border:1px solid #ffffff30;border-radius:50px;padding:6px 9px}.photo-state{position:absolute;right:11px;bottom:11px;z-index:2;color:#edfff5;background:#0c241dca;border:1px solid #d4ffdd45;font-size:11px;font-weight:750;border-radius:90px;padding:7px 10px}
-.vehicle-body{padding:17px 15px 16px}.car-status{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:12px}.mini-label{font-size:10px;font-weight:770;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}.tiny-link{font-size:11px;background:none;border:0;color:var(--accent);font-weight:800;padding:5px 0}
-.hero-data{display:grid;grid-template-columns:112px 1fr;gap:17px;align-items:center}.soc-ring{--pct:0%;width:108px;height:108px;position:relative;display:grid;place-items:center;border-radius:50%;background:conic-gradient(var(--accent) var(--pct),var(--line) var(--pct))}.soc-ring:before{content:'';position:absolute;inset:9px;background:var(--surface);border-radius:50%}.soc-text{position:relative;text-align:center}.soc-text strong{font-size:30px;font-weight:900;letter-spacing:-.07em}.soc-text em{font-style:normal;color:var(--accent);font-size:15px;font-weight:800}.soc-text small{display:block;font-size:9px;letter-spacing:.07em;color:var(--muted);text-transform:uppercase}
-.range-big{font-size:38px;font-weight:950;line-height:1.06;letter-spacing:-.06em;margin:5px 0}.range-big small{font-size:13px;letter-spacing:0;color:var(--muted);font-weight:650}.gain{font-size:11px;line-height:1.7;color:var(--muted)}.gain strong{color:var(--accent)}
-.hero-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid var(--line);padding-top:13px;margin-top:15px}.metric-label{font-size:11px;color:var(--muted)}.metric-num{font-size:25px;font-weight:850;letter-spacing:-.04em}.metric-num small{font-size:12px;font-weight:600;letter-spacing:0;color:var(--muted)}
-.card-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:12px}.card-title{font-size:15px;font-weight:850;margin:0}.sub,.note,.mode-explain{font-size:11px;line-height:1.5;color:var(--muted)}.mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border:1px solid var(--line);border-radius:calc(var(--radius) - 5px);background:var(--bg)}.mode button{font-size:12px;font-weight:850;color:var(--muted);min-height:47px;background:transparent;border:0;border-radius:calc(var(--radius) - 9px)}.mode button.active{color:var(--accent-ink);background:var(--accent)}.mode-explain{margin:9px 1px 0}
-.trip-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.trip-main{font-size:21px;line-height:1.35;font-weight:850;letter-spacing:-.03em;margin-top:4px}.outline-btn{min-height:40px;border:1px solid var(--line);color:var(--accent);background:var(--bg);border-radius:calc(var(--radius) - 9px);font-size:12px;font-weight:850;padding:9px 12px;white-space:nowrap}.progress{height:8px;background:var(--line);border-radius:50px;margin:15px 0 10px;overflow:hidden}.progress>div{height:100%;width:0%;background:var(--accent);border-radius:50px}.trip-info{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px}.trip-info b{color:var(--text)}.note{margin:9px 1px 0}.note.bad{color:#ff8d8d}
-.manual-cta{width:100%;display:flex;align-items:center;justify-content:space-between;min-height:54px;padding:14px 16px;background:var(--surface);border:var(--border-size) solid var(--line);border-radius:var(--radius);color:var(--text);text-align:left;font-weight:850}.manual-cta svg{stroke:var(--accent)}.manual-cta small{display:block;color:var(--muted);font-weight:500;font-size:11px;margin-top:3px}
-.tabbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,490px);display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:9px 12px max(14px,env(safe-area-inset-bottom));z-index:10;border-top:1px solid var(--line);background:var(--bg);box-shadow:0 -8px 20px #0005}.tab-link{background:transparent;border:0;min-height:48px;border-radius:calc(var(--radius) - 7px);font-weight:770;font-size:11px;color:var(--muted);display:grid;gap:1px;place-items:center}.tab-link .ico{font-size:19px;line-height:1}.tab-link.active{color:var(--accent);background:var(--surface)}
-.section-heading{display:flex;align-items:center;justify-content:space-between;margin:6px 2px 2px}.section-heading h1{font-size:22px;margin:0;letter-spacing:-.04em}.section-heading p{font-size:11px;color:var(--muted);margin:2px 0 0}
-.energy-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.energy{border:1px solid var(--line);background:var(--bg);padding:9px 8px;border-radius:calc(var(--radius) - 6px);min-width:0}.energy-icon{font-size:14px;color:var(--accent)}.energy-name,.energy-sub{font-size:10px;color:var(--muted);margin-top:6px}.energy-sub{margin-top:2px}.energy-value{font-size:17px;font-weight:900;letter-spacing:-.04em;white-space:nowrap}.energy-value small{font-size:10px;color:var(--muted);font-weight:500}
-.more{padding-top:11px;border-top:1px solid var(--line);margin-top:13px}.more summary{color:var(--muted);cursor:pointer;font-weight:750}.details{margin-top:13px;display:grid;grid-template-columns:1fr 1fr;gap:9px}.detail{font-size:11px;color:var(--muted)}.detail b{display:block;font-size:12px;color:var(--text);margin-top:3px}
-.decision{border:1px solid var(--line);background:var(--bg);padding:12px;display:flex;align-items:flex-start;gap:10px;border-radius:calc(var(--radius) - 6px)}.decision-icon{width:31px;height:31px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font-size:17px;border-radius:9px;flex-shrink:0}.decision strong{font-size:12px}.decision p{margin:3px 0 0;font-size:11px;color:var(--muted)}
-.row-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:11px}.stat-box{padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:calc(var(--radius) - 6px);min-width:0}.stat-box small{font-size:10px;color:var(--muted)}.stat-box .data{font-size:19px;font-weight:900;margin-top:4px}.data small{font-weight:550}
-.footer-action{display:flex;gap:10px;align-items:stretch}.primary{border:0;background:var(--accent);color:var(--accent-ink);border-radius:calc(var(--radius) - 7px);font-weight:850;font-size:13px;min-height:47px;padding:11px 15px;flex:1}.secondary{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:calc(var(--radius) - 7px);font-weight:800;padding:10px 15px;font-size:12px}.secondary.ispaused{color:var(--accent)}.history{display:flex;flex-direction:column;gap:8px}.history-item{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:calc(var(--radius) - 6px);padding:11px}.history-title{font-size:12px;font-weight:850}.history-sub{font-size:10px;color:var(--muted);margin-top:4px}.history-action{border:1px solid var(--line);background:var(--surface);color:var(--accent);font-weight:770;border-radius:8px;padding:10px;font-size:11px}.new-session{width:100%;margin-top:10px;min-height:46px}
-.modal-back{position:fixed;inset:0;z-index:20;background:#000c;display:none;align-items:flex-end;justify-content:center;padding:0;backdrop-filter:blur(5px)}.modal-back.open{display:flex}.sheet{max-width:510px;width:100%;max-height:93vh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius) var(--radius) 0 0;padding:19px 19px max(21px,env(safe-area-inset-bottom));box-shadow:0 10px 55px #0009}.sheet-head{display:flex;justify-content:space-between;align-items:center}.sheet h2{font-size:21px;font-weight:850;margin:0}.close{background:var(--bg);border:1px solid var(--line);color:var(--text);width:37px;height:37px;border-radius:9px}.sheet p{color:var(--muted);font-size:12px;margin:7px 0 15px}.inputs{display:grid;grid-template-columns:1fr 1fr;gap:11px}.field{display:flex;flex-direction:column;gap:5px;min-width:0}.field.wide{grid-column:1/-1}.field label{font-size:11px;color:var(--text);font-weight:720}.field input,.field select{min-height:43px;width:100%;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--text);color-scheme:inherit}.checkboxline{display:flex;gap:8px;align-items:center}.checkboxline input{height:18px;width:18px;accent-color:var(--accent)}.hint{margin:16px 0;padding:11px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font-size:11px;border-radius:10px}.form-actions{display:flex;gap:10px}.subtle-btn{border:1px solid var(--line);background:var(--bg);color:var(--muted);padding:12px;border-radius:10px;font-weight:750}.hidden{display:none!important}.toast{display:none;position:fixed;z-index:30;bottom:92px;left:50%;transform:translateX(-50%);max-width:90%;text-align:center;padding:12px 15px;background:var(--surface);color:var(--text);border:1px solid var(--accent);border-radius:10px;box-shadow:0 10px 30px #0008}.toast.show{display:block}
-@media(min-width:700px){.app{padding-top:25px}.modal-back{align-items:center;padding:15px}.sheet{border-radius:var(--radius);max-height:92vh}}
-@media(max-width:350px){.app{padding-inline:10px}.hero-data{grid-template-columns:97px 1fr;gap:10px}.soc-ring{width:95px;height:95px}.range-big{font-size:33px}.photo{height:190px}.energy-grid{gap:4px}.energy{padding:7px}.energy-value{font-size:15px}}
 </style>
-<style>__LUNA_THEME_CSS__</style>
-<div class="app">
-  <div class="status-bar"><span class="light" id="state-light"></span><div><b id="state-name">Status laden</b><span id="state-desc"></span></div><span class="right" id="updated">--:--</span></div>
-  <main>
-    <div class="screen active" id="screen-start">
-      <section class="vehicle" id="vehicle-card">
-        <div class="photo"><img src="__LUNA_PHOTO__" alt="Renault Twingo E-Tech elektrisch"><span class="photo-state" id="car-status">--</span></div>
-        <div class="vehicle-body"><div class="car-status"><span class="mini-label">FAHRZEUGBATTERIE</span><button type="button" class="tiny-link" id="open-entry-top">Fahrdaten &#8250;</button></div>
-          <div class="hero-data"><div class="soc-ring" id="soc-ring"><div class="soc-text"><strong id="soc-pct">--</strong><em>%</em><small id="soc-quality">GESCH&Auml;TZT</small></div></div><div><span class="mini-label">REICHWEITE</span><div class="range-big"><span id="range">--</span> <small>km</small></div><div class="gain">Durch diese Ladung: <strong id="gain">-- km</strong><br>Kilometerstand: <span id="odo">--</span></div></div></div>
-          <div class="hero-metrics"><div><span class="metric-label">Ladeleistung</span><div class="metric-num"><span id="power">--</span> <small>kW</small></div></div><div><span class="metric-label">Geladen (AC)</span><div class="metric-num"><span id="energy">--</span> <small>kWh</small></div></div></div>
-        </div>
-      </section>
-      <section class="card"><div class="card-head"><h2 class="card-title">Lademodus</h2><span class="sub">Jederzeit &auml;nderbar</span></div>
-        <div class="mode" role="group" aria-label="Lademodus"><button type="button" id="smart-mode">&#9728; Smart laden</button><button type="button" id="now-mode">&#9889; Jetzt laden</button></div><p class="mode-explain" id="mode-explain"></p>
-      </section>
-      <section class="card"><div class="trip-top"><div><div class="mini-label">N&Auml;CHSTE ABFAHRT</div><div class="trip-main" id="departure-time">--</div></div><button type="button" class="outline-btn" id="edit-trip">&Auml;ndern</button></div>
-        <div class="progress"><div id="target-progress"></div></div><div class="trip-info"><span>Strecke <b id="route">--</b></span><span>Ziel <b id="target-soc">--</b></span></div><p class="note" id="goal-warning"></p>
-      </section>
-      <button type="button" class="manual-cta" id="home-manual"><span>&#10133; &nbsp; Ladung nachtragen<small>Vergangene Ladesitzung erfassen oder korrigieren</small></span><span aria-hidden="true">&#8250;</span></button>
-    </div>
-    <div class="screen" id="screen-details">
-      <div class="section-heading"><div><h1>Details</h1><p>Energiemesswerte &amp; Steuerung</p></div></div>
-      <section class="card"><div class="card-head"><h2 class="card-title">Energie im Haus</h2><span class="sub" id="sensor-label">Messwerte</span></div>
-        <div class="energy-grid"><div class="energy"><div class="energy-icon">&#9728;</div><div class="energy-name">PV aktuell</div><div class="energy-value"><span id="pv-val">--</span> <small>kW</small></div></div><div class="energy"><div class="energy-icon">&#9647;</div><div class="energy-name">Hausakku</div><div class="energy-value"><span id="bat-soc">--</span> <small>%</small></div><div class="energy-sub" id="battery-sub"></div></div><div class="energy"><div class="energy-icon">&#8962;</div><div class="energy-name">Netz</div><div class="energy-value"><span id="grid-val">--</span> <small>kW</small></div><div class="energy-sub" id="grid-sub"></div></div></div>
-        <details class="more"><summary>Weitere Messwerte</summary><div class="details"><div class="detail">Hausverbrauch<b id="house-val">--</b></div><div class="detail">W&auml;rmepumpe<b id="wp-val">--</b></div><div class="detail">Speicherleistung<b id="battery-power-val">--</b></div><div class="detail">Stromgrenze<b id="current-val">--</b></div></div></details>
-      </section>
-      <section class="card"><div class="card-head"><h2 class="card-title">Ladeplanung</h2><span class="sub" id="plan-type">--</span></div><div class="decision"><div class="decision-icon">&#10022;</div><div><strong id="decision-title">Ladeentscheidung</strong><p id="decision-text"></p></div></div><div class="row-stats"><div class="stat-box"><small>Sollstrom</small><div class="data"><span id="amp-target">--</span> <small>A</small></div></div><div class="stat-box"><small>PV bis Abfahrt</small><div class="data"><span id="forecast">--</span> <small>kWh</small></div></div></div><p class="note" id="dry-run-note"></p><p class="note bad" id="api-error"></p></section>
-      <section class="card"><div class="card-head"><h2 class="card-title">Lernen &amp; Verbrauch</h2><span class="sub">Sch&auml;tzwerte</span></div><div class="row-stats"><div class="stat-box"><small>Verbrauch</small><div class="data"><span id="consumption">--</span> <small>kWh/100km</small></div></div><div class="stat-box"><small>Effizienz</small><div class="data"><span id="efficiency">--</span> <small>%</small></div></div></div><p class="note" id="learning-info"></p></section>
-      <section class="card"><div class="card-head"><h2 class="card-title">Steuerung &amp; Fahrzeugdaten</h2></div><div class="footer-action"><button type="button" class="secondary" id="pause">Pausieren</button><button type="button" class="primary" id="open-entry">Fahrzeugdaten</button></div><p class="note">Im Simulationsbetrieb wird kein Ladebefehl versendet.</p><p class="note">UI v1.2.3 · Glow bei aktiver Ladung, Pause oder abgeschlossenem Laden.</p></section>
-    </div>
-    <div class="screen" id="screen-history">
-      <div class="section-heading"><div><h1>Ladungen</h1><p>Vergangene Sitzungen korrigieren</p></div></div>
-      <section class="card"><div class="card-head"><h2 class="card-title">Ladehistorie</h2><span class="sub">Eigene Aufzeichnungen</span></div><div class="history" id="history"></div><button class="history-action new-session" type="button" id="create-manual">&#10133; Ladung manuell hinzuf&uuml;gen</button></section>
-    </div>
-  </main>
-  <nav class="tabbar" aria-label="Bereiche"><button type="button" class="tab-link active" data-page="start"><span class="ico">&#8962;</span>Start</button><button type="button" class="tab-link" data-page="details"><span class="ico">&#9881;</span>Details</button><button type="button" class="tab-link" data-page="history"><span class="ico">&#128221;</span>Ladungen</button></nav>
+<main aria-label="SmartCharge Smartphone-App Vorschau" class="phone">
+<div class="scroll-area" id="scroller">
+<section aria-label="Startseite" class="page active" data-page="start">
+<div class="top-status" data-charge-state="charging" id="top-status" role="status"><span class="status-dot" id="connection-dot"></span><span id="connection-text">Fahrzeug verbunden</span><span class="status-meta" id="connection-meta"> · Smartladen</span><time class="clock" id="clock">--:--</time></div>
+<article class="card hero-card" data-charge-state="charging" id="hero-card">
+<div class="hero-image"><img alt="Renault Twingo E-Tech elektrisch" id="car-hero" src="__LUNA_PHOTO__"/><span class="hero-state"><span class="status-dot"></span><span id="hero-connect">ANGESTECKT</span></span></div>
+<div class="vehicle-body">
+<div class="row"><span class="eyebrow">Fahrzeugbatterie</span><button class="link-btn" data-open="vehicle" type="button">Fahrtdaten <span aria-hidden="true">›</span></button></div>
+<div class="vehicle-stats">
+<div><div class="stat-number"><span data-out="soc">61</span><small>%</small></div><div class="stat-detail">Akkustand · geschätzt</div><div aria-label="Geschätzter Fahrzeug-Akkustand" class="range-track"><span class="range-fill" id="soc-fill"></span></div></div>
+<div><div class="eyebrow">Reichweite</div><div class="stat-number"><span data-out="range">115</span><small>km</small></div><div class="stat-detail accent">Durch Ladung: <span data-out="addedRange">+24</span> km</div></div>
 </div>
-<div class="modal-back" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="sheet"><div class="sheet-head"><h2 id="modal-title">Fahrzeugdaten</h2><button class="close" aria-label="Schließen" type="button" id="close-modal">✕</button></div><p id="modal-info">Kilometerstand und Akkustand vom Fahrzeug ablesen. Bei späterer Eingabe den Bezugszeitpunkt wählen.</p>
-  <form id="entry-form"><div class="inputs">
-    <div class="field wide hidden" id="manual-when-row"><label for="in-when">Ladung begonnen am</label><input id="in-when" type="datetime-local"></div>
-    <div class="field wide hidden" id="manual-until-row"><label for="in-until">Ladung beendet am</label><input id="in-until" type="datetime-local"></div>
-    <div class="field"><label for="in-odo">Kilometerstand (km)</label><input id="in-odo" type="number" min="0" max="9999999" step="1" required></div>
-    <div class="field"><label for="in-soc">Akkustand am Auto (%)</label><input id="in-soc" type="number" min="0" max="100" step="0.5" required></div>
-    <div class="field wide"><label for="in-moment">Wann wurde dieser SoC abgelesen?</label><select id="in-moment"><option value="plug">Beim Anstecken (auch nachträglich erinnerter Wert)</option><option value="now">Gerade jetzt – bei laufender Sitzung</option><option value="end">Nach dem Laden – abgeschlossene Sitzung</option></select></div>
-    <div class="field"><label for="in-trip">Nächste Fahrstrecke (km)</label><input id="in-trip" type="number" min="0" max="2500" step="1" required></div>
-    <div class="field"><label for="in-reserve">Reserve nach Fahrt (%)</label><input id="in-reserve" type="number" min="0" max="70" step="1" required></div>
-    <div class="field"><label for="in-goal">Gewünschtes Mindestziel (%)</label><input id="in-goal" type="number" min="0" max="100" step="1" required></div>
-    <div class="field"><label for="in-departure">Abfahrt</label><input id="in-departure" type="datetime-local" required></div><div class="field wide hidden" id="departure-auto-row"><label class="checkboxline"><input type="checkbox" id="in-departure-auto"> Automatisch: vor 12 Uhr heute, ab 12 Uhr morgen</label></div><div class="field wide hidden" id="departure-clock-row"><label for="in-departure-clock">Uhrzeit bei automatischer Abfahrt</label><input type="time" id="in-departure-clock" value="07:30"></div>
-    <div class="field wide hidden" id="manual-energy-row"><label for="in-energy" id="energy-label">AC-Ladeenergie (kWh) · optional bei vorhandener Sitzung</label><input id="in-energy" type="number" min="0" max="150" step="0.01" inputmode="decimal" placeholder="Nur bei Korrektur eingeben"></div>
-    <div class="field wide" id="end-row"><label for="in-end-soc">Tatsächlich abgelesener Akkustand nach dem Laden (%) · optional</label><input id="in-end-soc" type="number" min="0" max="100" step="0.5" placeholder="z. B. 81"></div>
-    <div class="field wide"><label class="checkboxline"><input id="in-external" type="checkbox"> Seit der vorigen Ladung unterwegs zusätzlich geladen</label></div>
-  </div><div class="hint">Laden und Fahrverbrauch werden aus deinen Eingaben geschätzt. Bitte nur reale Ablesewerte eingeben; unbekannte Angaben lieber überspringen.</div><div class="form-actions"><button class="subtle-btn" id="skip-entry" type="button">Überspringen</button><button class="primary" type="submit" id="save-entry">Speichern</button></div></form>
- </div></div>
-<div class="toast" id="toast" role="status"></div>
+<div class="measure-pair"><div><span>Ladeleistung</span><b><span data-out="power">5,5</span> kW</b></div><div><span>Geladen (AC)</span><b><span data-out="energy">3,90</span> kWh</b></div></div>
+</div>
+</article>
+<section aria-labelledby="mode-title" class="card card-pad">
+<div class="row"><h2 class="section-title" id="mode-title">Lademodus</h2><span class="section-sub">Jederzeit änderbar</span></div>
+<div aria-label="Lademodus wählen" class="segmented" role="group">
+<button aria-pressed="true" id="mode-smart" type="button"><svg class="svg sm" viewbox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg> Smart laden</button>
+<button aria-pressed="false" id="mode-now" type="button"><svg class="svg sm" viewbox="0 0 24 24"><path d="m13 2-9 12h8l-1 8 9-12h-8l1-8Z"></path></svg> Jetzt laden</button>
+</div><div class="help-line" id="mode-hint">PV-Überschuss und Abfahrtszeit bestimmen den Ladestrom.</div>
+</section>
+<section aria-labelledby="trip-title" class="card card-pad">
+<div class="trip-heading"><div><div class="eyebrow" id="trip-title">Nächste Abfahrt</div><div class="trip-date" data-out="departure">Mo., 30.11. · 07:30 Uhr</div></div><button class="sub-button" data-open="departure" type="button">Ändern</button></div>
+<div aria-label="Ladeziel" class="trip-track"><span id="trip-progress"></span></div>
+<div class="trip-meta"><span>Strecke <strong><span data-out="distance">85</span> km</strong></span><span>Ziel <strong><span data-out="targetSoc">80</span> %</strong></span></div>
+</section>
+<button class="big-row" data-open="add" type="button"><span class="row-icon"><svg class="svg sm" viewbox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg></span> Ladung nachtragen <svg class="svg chevron sm" viewbox="0 0 24 24"><path d="m9 5 7 7-7 7"></path></svg></button>
+
+</section>
+<section aria-label="Energiedetails" class="page" data-page="details">
+<p class="page-kicker">LIVEWERTE</p><h1 class="page-title">Energiedetails</h1>
+<section class="card card-pad"><div class="row"><h2 class="section-title">Energie im Haus</h2><span class="section-sub">IP-Symcon</span></div>
+<div class="data-grid">
+<div class="data-box"><span class="dlabel">PV aktuell</span><strong><span id="live-pv">--</span> <small>kW</small></strong></div>
+<div class="data-box"><span class="dlabel">Netz</span><strong><span id="live-grid">--</span> <small>kW</small></strong></div>
+<div class="data-box"><span class="dlabel">Hausspeicher</span><strong><span id="live-bat">--</span> <small>%</small></strong></div>
+<div class="data-box"><span class="dlabel">Wallbox</span><strong><span id="live-wallbox">--</span> <small>kW</small></strong></div>
+</div>
+</section>
+<section class="card card-pad"><div class="row"><h2 class="section-title">Laderegelung</h2><span class="eyebrow" id="details-mode">Smart</span></div>
+<div class="decision"><strong id="decision-title">Laden wird freigegeben</strong><p id="decision-hint">PV-Überschuss vorhanden · Hausakku geschützt</p></div>
+<div class="detail-split"><div><span class="caption">Regler-Soll</span><strong id="regulator-current">-- A</strong></div><div><span class="caption">PV bis Abfahrt</span><strong id="live-forecast">-- kWh</strong></div></div>
+<p class="note warn" id="live-control-note">Simulationsbetrieb</p>
+</section>
+
+<section class="card card-pad"><h2 class="section-title">Fahrzeug &amp; Reichweite</h2>
+<div class="detail-split"><div><div class="caption">Akku geschätzt</div><strong><span data-out="soc">61</span> %</strong></div><div><div class="caption">Restreichweite</div><strong><span data-out="range">115</span> km</strong></div></div>
+<p class="note">Lernmodell: <span data-out="modelConsumption">14,5</span> kWh/100 km · Ladeeffizienz <span data-out="modelEfficiency">91</span> %</p>
+<button class="outline-button" data-open="model" type="button">Berechnung des Fahrzeugmodells ansehen</button>
+<button class="outline-button" data-open="vehicle" type="button">Fahrzeugdaten erfassen / korrigieren</button>
+</section>
+
+<section class="card card-pad"><div class="row"><h2 class="section-title">Ladesteuerung</h2><span class="section-sub" id="data-quality-label">--</span></div>
+<button class="outline-button" id="pause-live" style="width:100%;min-height:48px" type="button">Laden pausieren</button>
+<p class="note" id="controller-error"></p><p class="note">Die Freigabe der echten Wallbox-Steuerung erfolgt ausschließlich über die Sicherheitsparameter der Instanz.</p>
+<p class="note">UI v1.2.4 · Smartphone-Entwurf mit Live-Daten.</p>
+</section>
+<button class="big-row" id="settings-entry" type="button"><span class="row-icon"><svg class="svg sm" viewbox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"></path></svg></span> Einstellungen &amp; Design <svg class="svg chevron sm" viewbox="0 0 24 24"><path d="m9 5 7 7-7 7"></path></svg></button>
+</section>
+<section aria-label="Meine Ladungen" class="page" data-page="charges">
+<p class="page-kicker">FAHRZEUG · HISTORIE</p><h1 class="page-title">Meine Ladungen</h1>
+<section class="card card-pad"><div class="total-row"><div><h2 class="section-title">Gespeicherte Ladungen</h2><p class="note">Geladene AC-Energie</p></div><strong id="total-kwh">31,4 kWh</strong></div></section>
+<button class="big-row" data-open="add" style="margin-bottom:12px;background:#173c2f;color:var(--accent)" type="button"><span class="row-icon"><svg class="svg sm" viewbox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg></span>Ladung nachtragen<svg class="svg chevron sm" viewbox="0 0 24 24"><path d="m9 5 7 7-7 7"></path></svg></button>
+<div class="charging-list" id="charge-list"></div>
+<section class="card card-pad" style="margin-top:12px">
+<button aria-haspopup="dialog" aria-label="Lernendes Fahrzeugmodell: Berechnungsweg anzeigen" class="model-trigger" data-open="model" type="button">
+<span class="row"><span class="section-title">Lernendes Fahrzeugmodell</span><svg aria-hidden="true" class="svg sm chevron" viewbox="0 0 24 24"><path d="m9 6 6 6-6 6"></path></svg></span>
+<span class="note model-kicker">Geschätzter Fahrverbrauch · Startwert</span>
+<span class="model-metric"><span data-out="modelConsumption">14,5</span> kWh / 100 km</span>
+<span class="note">Berechnung und Datenbasis ansehen</span>
+</button>
+</section>
+</section>
+<section aria-label="Einstellungen und Optik" class="page" data-page="settings">
+<button class="back-link" id="back-details" type="button"><svg class="svg sm" viewbox="0 0 24 24"><path d="m15 18-6-6 6-6"></path></svg> Zurück zu Details</button>
+<h1 class="page-title">Einstellungen</h1>
+
+
+
+
+
+<section class="card card-pad"><div class="row"><h2 class="section-title">Optik &amp; Design</h2></div>
+<p class="note">Farben, Light-/Dark-Mode, Kachelhintergrund, Kartenfarbe, Rundungen und Fahrzeugbild stellst du in IP-Symcon unter der Instanzkonfiguration &gt; Smartphone: Optik und Design ein.</p>
+<div class="detail-split"><div><span class="caption">Darstellung</span><strong id="current-theme-label">--</strong></div><div><span class="caption">Oberfläche</span><strong>UI v1.2.4</strong></div></div>
+</section>
+<section class="card card-pad"><h2 class="section-title">Ladeprioritäten</h2>
+<div class="detail-split"><div><span class="caption">Hausakku-Reserve</span><strong id="setting-reserve">--</strong></div><div><span class="caption">Aktuelles Stromlimit</span><strong id="setting-current">--</strong></div></div>
+<p class="note">Sicherheits- und Leistungsparameter werden ausschließlich in der Instanzkonfiguration geändert.</p>
+</section>
+</section>
+</div>
+<nav aria-label="Hauptnavigation" class="tabbar">
+<button aria-current="page" class="active" data-tab="start" type="button"><svg class="svg" viewbox="0 0 24 24"><path d="m3 11 9-8 9 8v9H3z"></path><path d="M9 20v-7h6v7"></path></svg>START</button>
+<button data-tab="details" type="button"><svg class="svg" viewbox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"></path></svg>DETAILS</button>
+<button data-tab="charges" type="button"><svg class="svg" viewbox="0 0 24 24"><rect height="18" rx="2" width="16" x="4" y="3"></rect><path d="M8 8h8M8 12h8M8 16h5"></path></svg>LADUNGEN</button>
+</nav>
+</main><div class="dialog-layer" id="dialog" role="presentation"><section aria-labelledby="dialog-title" aria-modal="true" class="sheet" role="dialog"><div class="sheet-handle"></div>
+<div class="sheet-head"><h2 id="dialog-title">Fahrtdaten erfassen</h2><button aria-label="Schließen" class="icon-btn" id="dialog-close" type="button"><svg class="svg" viewbox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"></path></svg></button></div>
+<p class="sheet-description" id="dialog-description">Du kannst diese Angaben überspringen und später nachtragen.</p>
+<div aria-live="polite" hidden="" id="model-content">
+<div class="model-summary"><div class="row"><span class="section-title">Fahrverbrauch</span><b id="model-consumption-result">14,5 kWh/100 km</b></div>
+<p id="model-consumption-source">Aktueller Startwert; noch keine auswertbaren echten Fahrten im Vorschau-Modell.</p>
+</div>
+<div class="model-summary"><div class="row"><span class="section-title">AC-Ladeeffizienz</span><b id="model-efficiency-result">91 %</b></div>
+<p>Angenommener Startwert: Von 1 kWh AC-Ladeenergie kommen geschätzt 0,91 kWh im Fahrzeugakku an.</p>
+</div>
+<h3 class="model-headline">1 · So entsteht die Restreichweite</h3>
+<div class="model-formula" id="model-range-calc">61 % × 27,5 kWh = 16,78 kWh; 16,78 / 14,5 × 100 = 115 km.</div>
+<p class="note">Der Akkustand stammt aus der zuletzt eingetragenen Fahrzeug-Ablesung. Ohne direkte Fahrzeuganbindung ist er nicht live gemessen.</p>
+<h3 class="model-headline">2 · So entsteht die zusätzlich geladene Reichweite</h3>
+<div class="model-formula" id="model-added-calc">3,90 kWh × 91 % = 3,55 kWh; 3,55 / 14,5 × 100 = 24 km.</div>
+<p class="note" id="model-energy-source">Als Energiegrundlage wird die Ladeenergie der Vorschau verwendet.</p>
+<div class="model-method"><h3 class="section-title">Wie das Modell später lernt</h3>
+<p><strong>Fahrverbrauch:</strong> Kilometerstände und abgelesene Fahrzeug-SoC-Werte vor und nach einer Fahrt werden kombiniert. Der Energieverbrauch der Fahrt wird auf 100 km umgerechnet. Fahrten mit unbekannter Zwischenladung werden ausgeschlossen.</p>
+<p><strong>Ladeeffizienz:</strong> Gemessene AC-kWh werden mit der tatsächlichen SoC-Zunahme und der nutzbaren Akkukapazität verglichen. Nur vollständige, plausible Messpaare können den Startwert ersetzen.</p>
+<p id="model-learning-count">Derzeit: Startwerte, keine echten Lernmessungen in dieser HTML-Vorschau.</p>
+</div>
+<div class="model-disclaimer">Die Werte sind eine nachvollziehbare Vorschau-Rechnung, keine gemessene Fahrzeugtelemetrie. Das HTML führt noch kein automatisches Lernen aus; dafür ist die SmartCharge-Logik in IP-Symcon zuständig.</div>
+<button class="full-button" id="model-close" type="button">Verstanden</button>
+</div>
+<form hidden="" id="vehicle-form">
+<div class="form-row vehicle-pair">
+<div><label class="form-label" for="f-km">Kilometerstand (km)</label><input class="field" id="f-km" inputmode="numeric" max="9999999" min="0" placeholder="z. B. 12540" required="" step="1" type="number"/></div>
+<div><label class="form-label" for="f-soc">Akkustand am Auto (%)</label><input class="field" id="f-soc" inputmode="decimal" max="100" min="0" placeholder="z. B. 48" required="" step="0.5" type="number"/></div>
+</div>
+<label class="form-label" for="f-moment">Wann wurde dieser Akkustand abgelesen?</label>
+<select class="select" id="f-moment">
+<option value="plug">Beim Anstecken</option>
+<option value="now">Jetzt, während des Ladens</option>
+<option value="end">Nach dem Laden</option>
+</select>
+<label class="form-label" for="f-end-soc">Abgelesener Akkustand nach dem Laden (%) · optional</label>
+<input class="field" id="f-end-soc" inputmode="decimal" max="100" min="0" placeholder="z. B. 81" step="0.5" type="number"/>
+<label class="check-row" for="f-external"><input id="f-external" type="checkbox"/><span>Seit der vorherigen Ladung unterwegs zusätzlich geladen</span></label>
+<details class="form-extras" id="f-extras">
+<summary>Optionale Ladekorrektur <span>kWh und Zeitraum</span></summary>
+<p class="form-note">Nur ausfüllen, wenn du Messwerte einer vergangenen Ladung ergänzen oder korrigieren möchtest.</p>
+<label class="form-label" for="f-energy">AC-Ladeenergie (kWh) · optional</label>
+<input class="field" id="f-energy" inputmode="decimal" max="150" min="0" placeholder="z. B. 7,40" step="0.01" type="number"/>
+<div class="form-row extra-dates">
+<div><label class="form-label" for="f-when">Ladung begonnen am</label><input class="field" id="f-when" type="datetime-local"/></div>
+<div><label class="form-label" for="f-until">Ladung beendet am</label><input class="field" id="f-until" type="datetime-local"/></div>
+<p class="note">Ladebeginn und -ende werden bei bestehenden Sitzungen aus der Historie übernommen; diese Zeitstempel sind hier schreibgeschützt.</p></div>
+</details>
+<p class="form-note">Bitte nur tatsächlich abgelesene Werte eingeben. Unbekannte Angaben kannst du später nachtragen.</p>
+<button class="full-button" type="submit">Fahrtdaten speichern</button><button class="outline-button" id="skip-vehicle" type="button">Überspringen · später nachtragen</button>
+</form>
+<form hidden="" id="departure-form"><div class="form-row"><div><label class="form-label" for="d-distance">Fahrstrecke (km)</label><input class="field" id="d-distance" inputmode="numeric" max="2000" min="0" required="" step="1" type="number"/></div><div><label class="form-label" for="d-target">Ladeziel (%)</label><input class="field" id="d-target" inputmode="numeric" max="100" min="1" required="" type="number"/></div></div><label class="form-label" for="d-reserve">Fahrzeug-Reserve nach der Fahrt (%)</label><input class="field" id="d-reserve" type="number" min="0" max="100" value="20" required><label class="check-row" style="margin-top:13px"><input checked="" id="d-auto" type="checkbox"/> <span><b>Abfahrt automatisch wählen</b><br/><small>Vor 12 Uhr heute (falls noch möglich), ab 12 Uhr morgen. Die Uhrzeit bleibt erhalten.</small></span></label><label class="form-label" for="d-clock" id="d-clock-label">Uhrzeit der automatischen Abfahrt</label><input class="field" id="d-clock" type="time" value="07:30"/><label class="form-label" for="d-time">Abfahrtszeit</label><input class="field" id="d-time" required="" type="datetime-local"/><button class="full-button" type="submit">Abfahrt übernehmen</button></form>
+<form hidden="" id="charge-form"><div class="form-row"><div><label class="form-label" for="c-time">Datum / Uhrzeit</label><input class="field" id="c-time" required="" type="datetime-local"/></div><div><label class="form-label" for="c-kwh">Geladene Energie (kWh)</label><input class="field" id="c-kwh" inputmode="decimal" max="300" min="0.01" placeholder="z. B. 8,3" required="" step="0.01" type="number"/></div></div>
+<label class="form-label">Ladung beendet am<input class="field" id="c-end" required="" type="datetime-local"/></label>
+<label class="form-label">Unterwegs zusätzlich geladen <input id="c-external" type="checkbox"/></label>
+<div class="form-row"><div><label class="form-label" for="c-soc-start">Akku vorher (%)</label><input class="field" id="c-soc-start" inputmode="numeric" max="100" min="0" placeholder="Erforderlich" required="" type="number"/></div><div><label class="form-label" for="c-soc-end">Akku nachher (%)</label><input class="field" id="c-soc-end" inputmode="numeric" max="100" min="0" placeholder="Optional" type="number"/></div></div><label class="form-label" for="c-km">Kilometerstand</label><input class="field" id="c-km" inputmode="numeric" min="0" placeholder="Erforderlich" required="" type="number"/><button class="full-button" type="submit">Ladung speichern</button><button class="outline-button" id="cancel-charge" type="button">Abbrechen</button></form>
+</section></div><div aria-live="polite" class="toast" id="toast" role="status"></div>
 <script>
 (function(){
- 'use strict';
- const DEMO=__LUNA_DEMO__;
- let state=__LUNA_INITIAL__, currentEdit='active', entryShownFor='', modalMode='entry';
- const $=id=>document.getElementById(id), pad=n=>String(n).padStart(2,'0');
- const fmt=(v,d=0)=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
- const num=(id,v,d=0)=>{$(id).textContent=fmt(v,d)};
- const tsFormat=t=>{if(!t)return'Nicht festgelegt';let dt=new Date(t*1000);return dt.toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' Uhr'};
- const inputTs=t=>{const d=new Date((t||Date.now()/1000)*1000);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
- const autoDepartureTs=(clock='07:30')=>{const n=new Date(),d=new Date(n);const parts=clock.split(':').map(Number);d.setHours(parts[0]||0,parts[1]||0,0,0);if(n.getHours()>=12||d<=n)d.setDate(d.getDate()+1);return Math.floor(d.getTime()/1000)};
- const toast=m=>{const el=$('toast');el.textContent=m;el.classList.add('show');clearTimeout(el._tm);el._tm=setTimeout(()=>el.classList.remove('show'),2600)};
- function send(action,data={}){
-   if(DEMO){simulate(action,data);return;}
-   if(typeof requestAction!=='function'){toast('Keine Symcon-Verbindung');return;}
-   try{requestAction('UI',JSON.stringify({action,data}));toast('An Symcon übermittelt');}
-   catch(e){toast('Aktion fehlgeschlagen: '+e.message)}
- }
- function simulate(action,p){
-   if(action==='mode')state.mode=p.value;
-   if(action==='pause')state.paused=p.value;
-   if(action==='skip'){state.entryRequired=false;if(state.active)state.active.entrySkipped=true}
-   if(action==='trip'){Object.assign(state,{tripKm:p.tripKm,desiredSoc:p.desiredSoc,reserveSoc:p.reserveSoc,departureAuto:!!p.departureAuto,departure:p.departureAuto?autoDepartureTs(p.departureTime||'07:30'):p.departure,departureTime:p.departureTime||state.departureTime})}
-   if(action==='entry'){
-      let row=p.sessionId==='active'?state.active:(state.history||[]).find(r=>r.id===p.sessionId);
-      if(row){row.odoKm=p.odoKm;row.socAnchorPct=p.socPct;row.socAnchorMoment=p.moment;row.entrySkipped=false;row.actualEndSocPct=p.endSocPct===''?null:p.endSocPct;if(p.manualEnergyAcKwh!==undefined&&p.manualEnergyAcKwh!==''){row.energyAcKwh=p.manualEnergyAcKwh;row.energySource='manual';row.meterValid=true}}
-      if(p.sessionId==='active'){
-        state.entryRequired=false;
-        if(p.moment==='now')state.active.anchorEnergyKwh=state.active.energyAcKwh;
-        state.estimate=calcDemo(state);
-      }
-      Object.assign(state,{tripKm:p.tripKm??state.tripKm,desiredSoc:p.desiredSoc??state.desiredSoc,reserveSoc:p.reserveSoc??state.reserveSoc,departure:p.departure??state.departure});
-   }
-   if(action==='createManual'){
-      const t=Date.now()/1000, newRow={id:'manual-'+Math.round(t),plugTs:p.plugTs,unplugTs:p.unplugTs,
-         energyAcKwh:p.manualEnergyAcKwh,energySource:'manual',meterValid:true,
-         odoKm:p.odoKm,socAnchorPct:p.socPct,socAnchorMoment:p.moment,actualEndSocPct:p.endSocPct===''?null:p.endSocPct,
-         externallyCharged:!!p.externallyCharged,entrySkipped:false};
-      state.history.unshift(newRow);state.history.sort((a,b)=>b.plugTs-a.plugTs);
-   }
-   if(action==='refresh'&&state.active){state.active.energyAcKwh+=0.15;state.estimate=calcDemo(state)}
-   const target=Math.max(state.desiredSoc||80,((state.tripKm||0)*(state.learned.consumption)/100)/(state.learningCapacityKwh||27.5)*100+(state.reserveSoc||0));
-   state.targetSoc=Math.min(100,Math.round(target));
-   state.targetCurrent=state.paused?0:state.mode==='now'?9:8;
-   state.reason=state.paused?'Manuell pausiert':state.mode==='now'?'Jetzt laden: Netzbezug erlaubt':'PV-Überschuss erkannt, Hausspeicher geschützt';
-   render();
- }
- function calcDemo(s){if(!s.active||s.active.socAnchorPct==null)return{valid:false,soc:null,rangeKm:null,gainKm:null,quality:'Keine Fahrzeugangaben'};
-   const ac=Math.max(0,s.active.energyAcKwh-(s.active.anchorEnergyKwh||0)),en=ac*(s.learned.efficiency||.91),soc=Math.min(100,s.active.socAnchorPct+en/(s.learningCapacityKwh||27.5)*100);
-   return{valid:true,soc,rangeKm:Math.round((soc/100*(s.learningCapacityKwh||27.5))/(s.learned.consumption||14.5)*100),gainKm:Math.round(en/(s.learned.consumption||14.5)*100),quality:'Nur Schätzung'} }
- function valKW(w){return typeof w==='number'?fmt(w/1000,1):'—'}
- function render(){
-   $('sensor-label').textContent=state.sensorsFresh?'Messwerte aktuell':'Messwerte prüfen';
-   const bad=!state.chargerFresh||!state.sensorsFresh, charging=state.wallboxW>150 && state.connected && !state.paused;
-   const ocppStatus=String(state.connectorStatus||'').trim().toLowerCase();
-   const estForGlow=state.estimate||{};
-   const socKnown=estForGlow.valid===true && Number.isFinite(Number(estForGlow.soc));
-   const goalKnown=Number.isFinite(Number(state.targetSoc)) && Number(state.targetSoc)>0;
-   const goalReached=socKnown&&goalKnown&&Number(estForGlow.soc)>=Number(state.targetSoc)
-     && Number(state.wallboxW||0)<=150 && state.active && Number(state.active.energyAcKwh||0)>0;
-   // Keine Statusfarbe bei veralteten Wallboxdaten oder ohne Fahrzeug.
-   // "Fertig" nur bei API-Status Finishing oder bei bekanntem, erreichtem Ladeziel.
-   let cardChargeState='';
-   if(state.chargerFresh && state.connected){
-     if(state.paused) cardChargeState='paused';
-     else if(ocppStatus==='finishing'||goalReached) cardChargeState='finished';
-     else if(charging) cardChargeState='charging';
-     else if(ocppStatus==='suspendedev'||ocppStatus==='suspendedevse') cardChargeState='paused';
-   }
-   $('vehicle-card').dataset.chargeState=cardChargeState;
-   $('state-light').className='light '+(!state.chargerFresh?'bad':bad?'warn':'');
-   $('state-name').textContent=!state.connected?'Nicht verbunden':state.paused?'Laden pausiert':cardChargeState==='finished'?'Laden abgeschlossen':charging?'Fahrzeug lädt':cardChargeState==='paused'?'Laden pausiert':bad?'Daten prüfen':'Fahrzeug angeschlossen';
-   $('state-desc').textContent=state.connected?' · '+(state.mode==='smart'?'Smartladen':'Jetzt laden'):' · Wallbox bereit';
-   $('updated').textContent=new Date((state.now||Date.now()/1000)*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
-   $('car-status').textContent=!state.connected?'○ Nicht verbunden':cardChargeState==='finished'?'● Fertig':cardChargeState==='paused'?'● Pausiert':cardChargeState==='charging'?'● Lädt':'● Angesteckt';
-   const est=state.estimate||{};const valid=est.valid===true;
-   num('soc-pct',valid?Math.round(est.soc):null);$('soc-ring').style.setProperty('--pct',(valid?Math.max(0,Math.min(100,est.soc)):0)+'%');
-   $('soc-quality').textContent=!valid?'UNBEKANNT':!state.connected?'LETZTER STAND':est.quality==='Gemessener Endwert'?'ABGELESEN':'GESCHÄTZT';
-   num('range',valid?est.rangeKm:null);$('gain').textContent=valid?'+'+fmt(est.gainKm)+' km':'— km';
-   num('odo',state.active?.odoKm??null);
-   num('power',typeof state.wallboxW==='number'?state.wallboxW/1000:null,1);
-   num('energy',state.active?.energyAcKwh??null,2);
-   $('smart-mode').classList.toggle('active',state.mode==='smart');$('now-mode').classList.toggle('active',state.mode==='now');
-   $('mode-explain').textContent=state.mode==='smart'?'PV-Überschuss, Hausspeicher-Reserve und Abfahrtszeit entscheiden über den Ladestrom.':'Sofort laden bis zum Ziel. Netzbezug wird zugelassen, Grenzen der Anlage bleiben bestehen.';
-   $('departure-time').textContent=tsFormat(state.departure);$('route').textContent=fmt(state.tripKm)+' km';$('target-soc').textContent=fmt(state.targetSoc)+' %';
-   $('target-progress').style.width=(valid&&state.targetSoc?Math.min(100,100*est.soc/state.targetSoc):0)+'%';
-   $('goal-warning').textContent=state.routeImpossible?'Achtung: Strecke ohne Zwischenladen nicht vollständig erreichbar.':valid?'Nötige zusätzliche AC-Energie: '+fmt(state.neededAcKwh,1)+' kWh':'Fahrzeug-SoC noch nicht erfasst: keine Abfahrtsgarantie möglich.';
-   $('goal-warning').classList.toggle('bad',!!state.routeImpossible);
-   $('pv-val').textContent=valKW(state.pvW);num('bat-soc',state.batterySoc,0);$('battery-sub').textContent='Reserve '+fmt(state.houseBatteryReservePct)+' %';
-   $('grid-val').textContent=valKW(typeof state.gridW==='number'?Math.abs(state.gridW):null);$('grid-sub').textContent=state.gridW===null?'Messpunkt fehlt':state.gridW>=0?'Netzbezug':'Netzeinspeisung';
-   $('house-val').textContent=typeof state.houseW==='number'?valKW(state.houseW)+' kW':'–';
-   $('wp-val').textContent=typeof state.heatPumpW==='number'?valKW(state.heatPumpW)+' kW':'–';
-   $('battery-power-val').textContent=typeof state.batteryW==='number'?valKW(Math.abs(state.batteryW))+' kW '+(state.batteryW>0?'Entl.':'Laden'):'–';
-   $('current-val').textContent=fmt(state.chargerCurrent)+' A';
-   $('decision-title').textContent=state.urgent?'Abfahrtsgarantie aktiv':state.targetCurrent>0?'Laden nach Energieangebot':'Ladung wartet';
-   $('decision-text').textContent=state.reason||'Keine Entscheidung';num('amp-target',state.targetCurrent);num('forecast',state.forecastAcKwh,1);
-   $('plan-type').textContent=state.forecastAcKwh===null?'Keine Zeitprognose':'PV-Prognose';
-   $('dry-run-note').textContent=DEMO?'Interaktive Designvorschau · Beispieldaten, keine Wallboxsteuerung.':state.isLive?'LIVE: Stellbefehle nur nach Prüfung und im Zeitabstand; Hardwareabsicherung bleibt erforderlich.':'SIMULATION: Es werden keine Befehle an die Wallbox gesendet.';
-   $('api-error').textContent=state.lastCommandError?'Letzte Aktion fehlgeschlagen: '+state.lastCommandError:'';
-   num('consumption',state.learned?.consumption,1);num('efficiency',typeof state.learned?.efficiency==='number'?state.learned.efficiency*100:null,1);
-   $('learning-info').textContent='Lernbasis: '+(state.learned?.drivingSamples||0)+' nachvollziehbare Fahrten · '+(state.learned?.efficiencySamples||0)+' Lademessungen. Nur echte Auto-Ablesewerte zählen.';
-   $('pause').textContent=state.paused?'▶ Fortsetzen':'⏸ Pausieren';$('pause').classList.toggle('ispaused',!!state.paused);
-   $('open-entry').textContent=state.active?(state.active.odoKm==null?'Fahrtdaten eingeben':'Fahrtdaten ändern'):(state.history?.length?'Letzte Ladung bearbeiten':'Ladung nachtragen');
-   renderHistory();
-   if(!DEMO && state.entryRequired && state.active && entryShownFor!==state.active.id && !$('modal').classList.contains('open')){entryShownFor=state.active.id;openEntry('active')}
- }
- function renderHistory(){const wrap=$('history');wrap.textContent='';if(!state.history||!state.history.length){wrap.textContent='Noch keine Ladesitzung gespeichert.';wrap.classList.add('sub');return}wrap.classList.remove('sub');
-   state.history.slice(0,8).forEach(r=>{const div=document.createElement('div');div.className='history-item';const info=document.createElement('div');const title=document.createElement('div');title.className='history-title';title.textContent=tsFormat(r.plugTs);const text=document.createElement('div');text.className='history-sub';text.textContent=fmt(r.energyAcKwh,2)+' kWh '+(r.energySource==='manual'?'· manuell':'')+' · '+(r.socAnchorPct==null?'Fahrzeugdaten fehlen':fmt(r.socAnchorPct,0)+' % erfasst');const btn=document.createElement('button');btn.type='button';btn.className='history-action';btn.textContent='Nachtragen';btn.addEventListener('click',()=>openEntry(r.id));info.append(title,text);div.append(info,btn);wrap.append(div)})
- }
- function openEntry(id='active'){
-    if(id==='active'&&!state.active){
-       if(state.history?.length)id=state.history[0].id;
-       else {openManual();return}
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const themeMode = '__LUNA_UI_MODE__';
+  let state = __LUNA_INITIAL__;
+  let editId = 'active';
+  let dialogKind = null;
+  let entryShownFor = null;
+  let lastFocus = null;
+  const number = v => typeof v === 'number' && Number.isFinite(v);
+  const fmt = (v,n=0) => number(v) ? v.toLocaleString('de-DE', {minimumFractionDigits:n,maximumFractionDigits:n}) : '\u2014';
+  const pad = n => String(n).padStart(2,'0');
+  const dateLocal = ts => {
+    const d = new Date((number(ts)?ts:Date.now()/1000)*1000);
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+  const tsValue = val => { const x = Date.parse(val); return Number.isFinite(x) ? Math.floor(x/1000) : NaN; };
+  const formatDeparture = ts => {
+    if (!number(ts) || ts<=0) return 'Nicht festgelegt';
+    const d = new Date(ts*1000);
+    return ['So','Mo','Di','Mi','Do','Fr','Sa'][d.getDay()] + '., ' + pad(d.getDate()) + '.' + pad(d.getMonth()+1) + '. \u00b7 ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' Uhr';
+  };
+  const firstRealNumber = v => number(v) ? v : null;
+  const setText = (key,value) => document.querySelectorAll('[data-out="'+key+'"]').forEach(node => node.textContent=value);
+  function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(el._timer);el._timer=setTimeout(()=>el.classList.remove('show'),2600);}
+  function send(action,data={}){
+    if (typeof requestAction !== 'function') {toast('Keine Verbindung zur Symcon-Visualisierung');return false;}
+    try { const result=requestAction('UI',JSON.stringify({action,data}));if(result&&typeof result.catch==='function')result.catch(e=>toast('Aktion fehlgeschlagen: '+String(e.message||e))); return true;}
+    catch(err){toast('Aktion fehlgeschlagen: '+String(err.message||err));return false;}
+  }
+  function computeStatus(){
+    const s=state||{};
+    if(!s.connected || !s.chargerFresh) return s.connected?'unknown':'ready';
+    const c=String(s.connectorStatus||'').trim().toLowerCase();
+    const est=s.estimate||{};
+    const reached=est.valid===true && number(est.soc) && number(s.targetSoc) && s.targetSoc>0 && est.soc>=s.targetSoc && number(s.wallboxW) && s.wallboxW<=150 && number(s.active?.energyAcKwh) && s.active.energyAcKwh>0;
+    if(c==='finishing'||reached) return 'finished';
+    if(s.paused || c==='suspendedev'||c==='suspendedevse') return 'paused';
+    if((number(s.wallboxW) && s.wallboxW>150) || c==='charging') return 'charging';
+    return 'ready';
+  }
+  function render(){
+    const s=state||{}, est=s.estimate||{}, learned=s.learned||{};
+    const valid=est.valid===true && number(est.soc);
+    const status=computeStatus(), glow=['charging','paused','finished'].includes(status)?status:'';
+    $('hero-card').dataset.chargeState=glow;
+    $('top-status').dataset.chargeState=glow;
+    const statusTexts={charging:['Fahrzeug l\u00e4dt','L\u00c4DT'],paused:['Laden pausiert','PAUSIERT'],finished:['Laden abgeschlossen','FERTIG'],ready:[s.connected?'Fahrzeug verbunden':'Nicht verbunden',s.connected?'ANGESTECKT':'NICHT VERBUNDEN'],unknown:['Status pr\u00fcfen','UNBEKANNT']};
+    $('connection-text').textContent=statusTexts[status][0];
+    $('hero-connect').textContent=statusTexts[status][1];
+    $('connection-meta').textContent=s.connected?' \u00b7 '+(s.mode==='now'?'Jetzt laden':'Smartladen'):' \u00b7 Wallbox bereit';
+    $('clock').textContent=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+    setText('soc',valid?fmt(Math.round(est.soc)):'\u2014');
+    setText('range',valid&&number(est.rangeKm)?fmt(est.rangeKm):'\u2014');
+    setText('addedRange',valid&&number(est.gainKm)?'+'+fmt(est.gainKm):'\u2014');
+    $('soc-fill').style.width=(valid?Math.max(0,Math.min(100,est.soc)):0)+'%';
+    setText('power',number(s.wallboxW)?fmt(s.wallboxW/1000,1):'\u2014');
+    setText('energy',number(s.active?.energyAcKwh)?fmt(s.active.energyAcKwh,2):'\u2014');
+    setText('departure',formatDeparture(s.departure));
+    setText('distance',fmt(s.tripKm));
+    setText('targetSoc',fmt(s.targetSoc));
+    const target=number(s.targetSoc)?s.targetSoc:0;
+    $('trip-progress').style.width=(valid&&target>0?Math.max(0,Math.min(100,est.soc/target*100)):0)+'%';
+    const smart=s.mode!=='now';
+    $('mode-smart').setAttribute('aria-pressed',String(smart));
+    $('mode-now').setAttribute('aria-pressed',String(!smart));
+    $('mode-hint').textContent=smart?'PV-\u00dcberschuss und Abfahrtszeit bestimmen den Ladestrom.':'Sofortladen bis zum Ladeziel; Netzbezug unter Einhaltung der elektrischen Grenzen.';
+    setText('modelConsumption',fmt(firstRealNumber(learned.consumption),1));
+    setText('modelEfficiency',number(learned.efficiency)?fmt(learned.efficiency*100,0):'\u2014');
+    $('live-pv').textContent=number(s.pvW)?fmt(s.pvW/1000,1):'\u2014';
+    $('live-grid').textContent=number(s.gridW)?fmt(Math.abs(s.gridW/1000),1):'\u2014';
+    const gridLabel=$('live-grid').closest('.data-box').querySelector('.dlabel');
+    gridLabel.textContent=number(s.gridW)?(s.gridW>=0?'Netz \u00b7 Bezug':'Netz \u00b7 Einspeisung'):'Netz';
+    $('live-bat').textContent=fmt(s.batterySoc);
+    $('live-wallbox').textContent=number(s.wallboxW)?fmt(s.wallboxW/1000,1):'\u2014';
+    $('details-mode').textContent=smart?'SMART':'JETZT';
+    $('decision-title').textContent=s.urgent?'Abfahrtsgarantie aktiv':(number(s.targetCurrent)&&s.targetCurrent>0?'Ladung freigegeben':'Ladung wartet');
+    $('decision-hint').textContent=s.reason||'Keine Regelentscheidung';
+    $('regulator-current').textContent=fmt(s.targetCurrent)+' A';
+    $('live-forecast').textContent=number(s.forecastAcKwh)?fmt(s.forecastAcKwh,1)+' kWh':'\u2014';
+    $('live-control-note').textContent=s.isLive?'LIVE: Die Wallbox kann gesteuert werden.':'SIMULATION: Es werden keine Befehle an die Wallbox gesendet.';
+    $('data-quality-label').textContent=s.sensorsFresh?'Messwerte aktuell':'Messwerte pr\u00fcfen';
+    $('pause-live').textContent=s.paused?'\u25b6 Ladung fortsetzen':'\u23f8 Laden pausieren';
+    $('controller-error').textContent=s.lastCommandError?'Letzter Befehlsfehler: '+s.lastCommandError:'';
+    $('setting-reserve').textContent=fmt(s.houseBatteryReservePct)+' %';
+    $('setting-current').textContent=fmt(s.chargerCurrent)+' A';
+    $('current-theme-label').textContent=themeMode==='light'?'Light Mode':'Dark Mode';
+    renderCharges();
+    if(s.entryRequired && s.active && entryShownFor!==s.active.id && !$('dialog').classList.contains('open')) {
+      entryShownFor=s.active.id;
+      openDialog('vehicle');
     }
-    modalMode='entry';currentEdit=id;
-    $('manual-when-row').classList.add('hidden');$('manual-until-row').classList.add('hidden');
-    $('manual-energy-row').classList.toggle('hidden',id==='active');
-    $('in-when').required=false;$('in-until').required=false;$('in-energy').required=false;
-    $('energy-label').textContent='AC-Ladeenergie (kWh) · optional korrigieren';
-    ['in-trip','in-goal','in-reserve','in-departure'].forEach(key=>{$(key).required=false;$(key).closest('.field').classList.add('hidden')});
-    $('in-odo').required=true;$('in-soc').required=true;
-    const row=id==='active'?state.active:(state.history||[]).find(x=>x.id===id);
-    $('modal-title').textContent=id==='active'?'Fahrzeugdaten erfassen':'Ladesitzung nachträglich bearbeiten';
-    $('modal-info').textContent=id==='active'?'Bitte SoC und km am Fahrzeug ablesen. Die Eingabe lässt sich überspringen und später korrigieren.':'Bei früheren Sitzungen den richtigen Bezugszeitpunkt wählen. Nicht bekannte Werte nicht erfinden.';
-    $('in-odo').value=row?.odoKm??'';$('in-soc').value=row?.socAnchorPct??'';
-    $('in-moment').value=row?.socAnchorMoment||(id==='active'?'plug':'plug');
-    $('in-moment').querySelector('option[value="now"]').disabled=id!=='active';
-    $('in-moment').querySelector('option[value="end"]').disabled=id==='active';
-    $('in-trip').value=state.tripKm??85;$('in-goal').value=state.desiredSoc??80;$('in-reserve').value=state.reserveSoc??20;
-    $('in-departure').value=inputTs(state.departure);$('in-end-soc').value=row?.actualEndSocPct??'';$('in-energy').value='';$('in-energy').placeholder=id==='active'?'':'Bisher: '+fmt(row?.energyAcKwh,2)+' kWh';
-    $('in-external').checked=!!row?.externallyCharged;
-    $('skip-entry').classList.toggle('hidden',id!=='active');
-    $('end-row').classList.toggle('hidden',id==='active');
-    $('modal').classList.add('open');
- }
- function openManual(){
-    modalMode='manual';currentEdit='manual';
-    $('modal-title').textContent='Vergangene Ladung nachtragen';
-    $('modal-info').textContent='Nur wirklich bekannte Werte eintragen. Datum, km, Start-SoC und AC-kWh sind erforderlich; End-SoC ist optional.';
-    const now=Date.now()/1000;
-    $('in-when').value=inputTs(now-3*3600);$('in-until').value=inputTs(now-3600);
-    $('in-energy').value='';$('in-energy').placeholder='z. B. 7,40';$('energy-label').textContent='AC-Ladeenergie (kWh) · erforderlich';$('in-odo').value='';$('in-soc').value='';
-    $('in-end-soc').value='';$('in-moment').value='plug';$('in-external').checked=false;
-    $('in-moment').querySelector('option[value="now"]').disabled=true;
-    $('in-moment').querySelector('option[value="end"]').disabled=false;
-    $('in-when').required=true;$('in-until').required=true;$('in-energy').required=true;
-    $('in-odo').required=true;$('in-soc').required=true;
-    ['manual-when-row','manual-until-row','manual-energy-row','end-row'].forEach(id=>$(id).classList.remove('hidden'));
-    ['in-trip','in-reserve','in-goal','in-departure'].forEach(id=>{$(id).closest('.field').classList.add('hidden');$(id).required=false});
-    $('skip-entry').classList.add('hidden');$('modal').classList.add('open');
- }
- function openTrip(){modalMode='trip';currentEdit='active';
-   ['manual-when-row','manual-until-row','manual-energy-row'].forEach(id=>$(id).classList.add('hidden'));
-   $('in-when').required=false;$('in-until').required=false;$('in-energy').required=false;
-   ['in-trip','in-reserve','in-goal','in-departure'].forEach(id=>{$(id).required=true;$(id).closest('.field').classList.remove('hidden')});$('in-odo').required=false;$('in-soc').required=false;$('modal-title').textContent='Nächste Fahrt planen';$('modal-info').textContent='Hier kannst du Ziel, Strecke und Abfahrt jederzeit ändern.';
-   $('in-trip').value=state.tripKm??85;$('in-goal').value=state.desiredSoc??80;$('in-reserve').value=state.reserveSoc??20;$('in-departure').value=inputTs(state.departure);
-   $('departure-auto-row').classList.remove('hidden');$('in-departure-auto').checked=!!state.departureAuto;$('in-departure-clock').value=state.departureTime||'07:30';$('departure-clock-row').classList.toggle('hidden',!state.departureAuto);$('in-departure').disabled=!!state.departureAuto;if(state.departureAuto)$('in-departure').value=inputTs(autoDepartureTs($('in-departure-clock').value));$('in-odo').closest('.field').classList.add('hidden');$('in-soc').closest('.field').classList.add('hidden');$('in-moment').closest('.field').classList.add('hidden');$('in-external').closest('.field').classList.add('hidden');$('end-row').classList.add('hidden');$('skip-entry').classList.add('hidden');$('modal').classList.add('open');
- }
- $('in-departure-auto').addEventListener('change',e=>{$('in-departure').disabled=e.target.checked;$('departure-clock-row').classList.toggle('hidden',!e.target.checked);if(e.target.checked)$('in-departure').value=inputTs(autoDepartureTs($('in-departure-clock').value));});
- $('in-departure-clock').addEventListener('input',e=>{if($('in-departure-auto').checked)$('in-departure').value=inputTs(autoDepartureTs(e.target.value));});
- function closeModal(){ $('modal').classList.remove('open');$('departure-auto-row').classList.add('hidden');$('departure-clock-row').classList.add('hidden');$('in-departure').disabled=false;
-   ['in-odo','in-soc','in-moment','in-external','in-trip','in-reserve','in-goal','in-departure'].forEach(id=>$(id).closest('.field').classList.remove('hidden'));
-   ['in-trip','in-reserve','in-goal','in-departure'].forEach(id=>$(id).required=true);
-   ['in-when','in-until','in-energy'].forEach(id=>$(id).required=false);
- }
- // Lightweight view navigation; screens never request remote data.
- function openScreen(name){
-   if(!['start','details','history'].includes(name))name='start';
-   document.querySelectorAll('.screen').forEach(el=>el.classList.toggle('active',el.id==='screen-'+name));
-   document.querySelectorAll('.tab-link').forEach(el=>{const active=el.dataset.page===name;el.classList.toggle('active',active);el.setAttribute('aria-current',active?'page':'false')});
-   window.scrollTo({top:0,behavior:'auto'});
- }
- document.querySelectorAll('.tab-link').forEach(el=>el.addEventListener('click',()=>openScreen(el.dataset.page)));
- $('home-manual').onclick=()=>openManual();
- $('smart-mode').onclick=()=>send('mode',{value:'smart'});$('now-mode').onclick=()=>send('mode',{value:'now'});
- $('pause').onclick=()=>send('pause',{value:!state.paused});
- $('open-entry').onclick=()=>openEntry('active');$('open-entry-top').onclick=()=>openEntry('active');$('edit-trip').onclick=openTrip;$('create-manual').onclick=openManual;
- $('close-modal').onclick=closeModal;$('modal').addEventListener('click',e=>{if(e.target===$('modal'))closeModal()});window.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
- $('skip-entry').onclick=()=>{send('skip');closeModal();toast('Übersprungen · jederzeit nachtragbar')};
- $('entry-form').addEventListener('submit',event=>{event.preventDefault();
-   if(modalMode==='trip'){
-      const auto=$('in-departure-auto').checked;
-      const trip={tripKm:Number($('in-trip').value),reserveSoc:Number($('in-reserve').value),desiredSoc:Number($('in-goal').value),departureAuto:auto,departureTime:auto?$('in-departure-clock').value:$('in-departure').value.slice(11,16),departure:auto?autoDepartureTs($('in-departure-clock').value):Math.floor(new Date($('in-departure').value).getTime()/1000)};
-      if(!Number.isFinite(trip.departure)||trip.departure<=Date.now()/1000){toast('Bitte eine zukuenftige Abfahrt waehlen');return}
-      send('trip',trip);closeModal();return;
-   }
-   const p={sessionId:currentEdit,odoKm:Number($('in-odo').value),socPct:Number($('in-soc').value),moment:$('in-moment').value,externallyCharged:$('in-external').checked,endSocPct:$('in-end-soc').value===''?'':Number($('in-end-soc').value)};
-   if(modalMode==='manual'){
-      p.plugTs=Math.floor(new Date($('in-when').value).getTime()/1000);
-      p.unplugTs=Math.floor(new Date($('in-until').value).getTime()/1000);
-      p.manualEnergyAcKwh=Number($('in-energy').value);
-      if(!Number.isFinite(p.plugTs)||!Number.isFinite(p.unplugTs)||p.plugTs>=p.unplugTs||p.unplugTs>Date.now()/1000){toast('Ladedatum oder Enddatum prüfen');return}
-      send('createManual',p);closeModal();return;
-   }
-   if(currentEdit!=='active' && $('in-energy').value!=='')p.manualEnergyAcKwh=Number($('in-energy').value);
-   send('entry',p);closeModal();
- });
- // Wird vom Symcon HTML-SDK nach Tick/RequestAction aufgerufen; keine Polling-Schleife im Browser.
- window.handleMessage=function(next){if(typeof next==='string'){try{next=JSON.parse(next)}catch(e){return}}if(!next||typeof next!=='object')return;state=next;render()};
- render();
- if(DEMO&&window.location.hash==='#fahrtdaten')openEntry('active');
- if(window.location.hash==='#details')openScreen('details');
- if(window.location.hash==='#history')openScreen('history');
+  }
+  function renderCharges(){
+    const list=$('charge-list');list.replaceChildren();
+    const rows=Array.isArray(state.history)?state.history:[];
+    const total=rows.reduce((sum,row)=>sum+(number(row.energyAcKwh)?row.energyAcKwh:0),0);
+    $('total-kwh').textContent=fmt(total,1)+' kWh';
+    if(!rows.length){const p=document.createElement('p');p.className='note';p.textContent='Noch keine Ladesitzungen gespeichert.';list.append(p);return;}
+    rows.slice(0,12).forEach(row=>{
+      const b=document.createElement('button');b.type='button';b.className='charge-row';
+      const col=document.createElement('div');col.className='charge-info';
+      const date=document.createElement('small');date.textContent=formatDeparture(row.plugTs);
+      const power=document.createElement('strong');power.textContent=fmt(row.energyAcKwh,2)+' kWh';
+      const sub=document.createElement('small');sub.textContent=row.socAnchorPct===null?'Fahrzeugdaten fehlen':fmt(row.socAnchorPct,0)+' % abgelesen';
+      col.append(date,power,sub);const end=document.createElement('span');end.className='charge-end';end.textContent='Bearbeiten';
+      b.append(col,end);b.addEventListener('click',()=>openDialog('vehicle',row));list.append(b);
+    });
+  }
+  function showPage(page){
+    if(!['start','details','charges','settings'].includes(page))page='start';
+    document.querySelectorAll('.page').forEach(node=>node.classList.toggle('active',node.dataset.page===page));
+    document.querySelectorAll('[data-tab]').forEach(b=>{const active=(b.dataset.tab===page)||(page==='settings'&&b.dataset.tab==='details');b.classList.toggle('active',active);active?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');});
+    $('scroller').scrollTop=0;
+  }
+  function autoDepartureTs(clock){
+    const d=new Date(),n=new Date();const parts=String(clock||'07:30').split(':').map(Number);
+    d.setHours(parts[0]||0,parts[1]||0,0,0);
+    if(n.getHours()>=12 || d<=n)d.setDate(d.getDate()+1);
+    return Math.floor(d.getTime()/1000);
+  }
+  function renderModel(){
+    const est=state.estimate||{},learned=state.learned||{};
+    const capacity=number(state.learningCapacityKwh)&&state.learningCapacityKwh>0?state.learningCapacityKwh:27.5;
+    const cons=number(learned.consumption)&&learned.consumption>0?learned.consumption:14.5;
+    const efficiency=number(learned.efficiency)&&learned.efficiency>0?learned.efficiency:0.91;
+    const driving=Number(learned.drivingSamples)||0, effSamples=Number(learned.efficiencySamples)||0;
+    $('model-consumption-result').textContent=fmt(cons,1)+' kWh/100 km';
+    $('model-efficiency-result').textContent=fmt(efficiency*100,1)+' %';
+    $('model-consumption-source').textContent=driving===0?'Startwert 14,5 kWh/100 km; bislang keine auswertbare Fahrt.':'Aktueller Lernwert auf Basis von '+driving+' plausiblen Fahrabschnitten; Startwert 14,5 kWh/100 km, Gewichtung neuer Messwerte 20 %.';
+    const soc=est.valid===true&&number(est.soc)?est.soc:null;
+    if(soc===null){$('model-range-calc').textContent='Keine belastbare Fahrzeug-SoC-Sch\u00e4tzung vorhanden. Zuerst Kilometerstand und Akkustand erfassen.';}
+    else {const stored=capacity*soc/100;$('model-range-calc').textContent=fmt(soc,1)+' % \u00d7 '+fmt(capacity,1)+' kWh = '+fmt(stored,2)+' kWh im Akku\n'+fmt(stored,2)+' kWh \u00f7 '+fmt(cons,1)+' kWh/100 km \u00d7 100 = '+fmt(stored/cons*100,1)+' km.\nAngezeigter Wert: '+fmt(est.rangeKm)+' km.';}
+    const ac=number(state.active?.energyAcKwh)?state.active.energyAcKwh:null;
+    if(ac===null){$('model-added-calc').textContent='Noch keine AC-Lademessung dieser Ladesitzung.';}
+    else {const effective=ac*efficiency;$('model-added-calc').textContent=fmt(ac,2)+' kWh AC \u00d7 '+fmt(efficiency*100,1)+' % = '+fmt(effective,2)+' kWh im Akku\n'+fmt(effective,2)+' kWh \u00f7 '+fmt(cons,1)+' kWh/100 km \u00d7 100 = '+fmt(effective/cons*100,1)+' km.\nAngezeigter Wert: '+(number(est.gainKm)?fmt(est.gainKm):'\u2014')+' km.';}
+    $('model-energy-source').textContent=state.active?.meterValid?'Grundlage: AC-kWh aus der von SmartCharge erkannten Ladesitzung.':'AC-Messung ist derzeit nicht verifiziert. Zus\u00e4tzliche Reichweite kann ungenau oder nicht verf\u00fcgbar sein.';
+    $('model-learning-count').textContent='Lernbasis: '+driving+' plausible Fahrabschnitte und '+effSamples+' verifizierte Effizienzmessungen. F\u00fcr beide Werte wird der neue Stichprobenwert mit 20 % gewichtet; 80 % bleiben vom bisherigen Sch\u00e4tzwert erhalten.';
+    const disclaimer=$('model-content').querySelector('.model-disclaimer');
+    if(disclaimer)disclaimer.textContent='Werte werden aus deinen echten Eingaben und den Symcon-Lademesswerten gesch\u00e4tzt. Ohne Fahrzeug-API ist dies keine direkte Akku-Telemetrie.';
+    const method=$('model-content').querySelector('.model-method .section-title');
+    if(method)method.textContent='So lernt das Fahrzeugmodell';
+  }
+  function openDialog(kind, row=null){
+    lastFocus=document.activeElement;
+    dialogKind=kind;editId=row?.id||'active';
+    if(kind==='vehicle' && !row && !state.active){
+      if(Array.isArray(state.history)&&state.history.length){row=state.history[0];editId=row.id;}
+      else{kind='manual';dialogKind='manual';}
+    }
+    const configs={vehicle:['Fahrtdaten erfassen','Kilometerstand und echten Fahrzeug-Akkustand eintragen.'],departure:['N\u00e4chste Abfahrt','Nur hier werden Fahrstrecke und Abfahrtszeit festgelegt.'],manual:['Ladung nachtragen','Abgeschlossene Ladung mit echten Messwerten erg\u00e4nzen.'],model:['Lernendes Fahrzeugmodell','Berechnung der aktuellen, in Symcon ermittelten Sch\u00e4tzwerte.']};
+    const cfg=configs[kind];$('dialog-title').textContent=cfg[0];$('dialog-description').textContent=cfg[1];
+    ['vehicle-form','departure-form','charge-form','model-content'].forEach(id=>$(id).hidden=true);
+    if(kind==='model'){$('model-content').hidden=false;renderModel();}
+    if(kind==='vehicle'){
+      $('vehicle-form').hidden=false;
+      row=row||state.active||null;
+      $('f-km').value=row?.odoKm??'';$('f-soc').value=row?.socAnchorPct??'';
+      $('f-moment').value=row?.socAnchorMoment||'plug';
+      $('f-moment').querySelector('option[value="now"]').disabled=editId!=='active';
+      $('f-moment').querySelector('option[value="end"]').disabled=editId==='active';
+      $('f-end-soc').value=row?.actualEndSocPct??'';
+      $('f-end-soc').disabled=editId==='active';
+      $('f-external').checked=!!row?.externallyCharged;
+      $('f-energy').value='';$('f-energy').disabled=editId==='active';
+      $('f-energy').placeholder=editId==='active'?'Nur bei abgeschlossenen Sitzungen':'Bisher: '+fmt(row?.energyAcKwh,2)+' kWh';
+      const started=$('f-when'), ended=$('f-until');
+      started.value=row?.plugTs?dateLocal(row.plugTs):'';
+      ended.value=row?.unplugTs?dateLocal(row.unplugTs):'';
+      started.readOnly=true;ended.readOnly=true;
+      $('f-extras').open=false;
+      $('skip-vehicle').hidden=editId!=='active';
+    }
+    if(kind==='departure'){
+      $('departure-form').hidden=false;
+      $('d-distance').value=number(state.tripKm)?state.tripKm:85;
+      $('d-target').value=number(state.desiredSoc)?state.desiredSoc:80;
+      $('d-reserve').value=number(state.reserveSoc)?state.reserveSoc:20;
+      $('d-auto').checked=!!state.departureAuto;
+      $('d-clock').value=state.departureTime||'07:30';
+      $('d-clock').hidden=!state.departureAuto;$('d-clock-label').hidden=!state.departureAuto;
+      $('d-time').disabled=!!state.departureAuto;
+      $('d-time').value=dateLocal(state.departureAuto?autoDepartureTs(state.departureTime||'07:30'):state.departure);
+    }
+    if(kind==='manual'){
+      $('charge-form').hidden=false;
+      const n=Date.now()/1000;
+      $('c-time').value=dateLocal(n-3*3600);$('c-end').value=dateLocal(n-3600);
+      $('c-kwh').value='';$('c-soc-start').value='';$('c-soc-end').value='';$('c-km').value='';$('c-external').checked=false;
+    }
+    $('dialog').classList.add('open');
+    setTimeout(()=>$('dialog-close').focus(),30);
+  }
+  function closeDialog(){ $('dialog').classList.remove('open');dialogKind=null;if(lastFocus && lastFocus.focus)lastFocus.focus(); }
+  function bindUI(){
+    document.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.tab)));
+    $('settings-entry').addEventListener('click',()=>showPage('settings'));
+    $('back-details').addEventListener('click',()=>showPage('details'));
+    document.querySelectorAll('[data-open]').forEach(btn=>btn.addEventListener('click',()=>openDialog(btn.dataset.open==='add'?'manual':btn.dataset.open)));
+    $('mode-smart').addEventListener('click',()=>{if(send('mode',{value:'smart'})){state.mode='smart';render();}});
+    $('mode-now').addEventListener('click',()=>{if(send('mode',{value:'now'})){state.mode='now';render();}});
+    $('pause-live').addEventListener('click',()=>{if(send('pause',{value:!state.paused})){state.paused=!state.paused;render();}});
+    $('dialog-close').addEventListener('click',closeDialog);
+    $('cancel-charge').addEventListener('click',closeDialog);
+    $('model-close').addEventListener('click',closeDialog);
+    $('dialog').addEventListener('click',e=>{if(e.target===$('dialog'))closeDialog();});
+    window.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('dialog').classList.contains('open'))closeDialog();});
+    $('skip-vehicle').addEventListener('click',()=>{if(send('skip')){closeDialog();toast('Eingabe \u00fcbersprungen, sp\u00e4ter nachtragen m\u00f6glich.');}});
+    $('d-auto').addEventListener('change',e=>{const active=e.target.checked;$('d-clock').hidden=!active;$('d-clock-label').hidden=!active;$('d-time').disabled=active;if(active)$('d-time').value=dateLocal(autoDepartureTs($('d-clock').value));});
+    $('d-clock').addEventListener('input',()=>{if($('d-auto').checked)$('d-time').value=dateLocal(autoDepartureTs($('d-clock').value));});
+    $('vehicle-form').addEventListener('submit',event=>{event.preventDefault();
+      const odo=$('f-km').value,soc=$('f-soc').value;
+      if(!odo||!soc||!/^\d+$/.test(odo)||!number(Number(soc))||Number(soc)<0||Number(soc)>100){toast('Bitte g\u00fcltigen Kilometerstand und Akku-SoC eingeben.');return;}
+      const data={sessionId:editId,odoKm:Number(odo),socPct:Number(soc),moment:$('f-moment').value,externallyCharged:$('f-external').checked,endSocPct:$('f-end-soc').disabled||$('f-end-soc').value===''?'':Number($('f-end-soc').value)};
+      if(editId!=='active'&&$('f-energy').value!=='')data.manualEnergyAcKwh=Number($('f-energy').value);
+      if(send('entry',data)){closeDialog();toast('Fahrzeugdaten an Symcon gesendet.');}
+    });
+    $('departure-form').addEventListener('submit',event=>{event.preventDefault();
+      const auto=$('d-auto').checked,departure=auto?autoDepartureTs($('d-clock').value):tsValue($('d-time').value);
+      if(!number(departure)||departure<=Date.now()/1000){toast('Bitte eine zuk\u00fcnftige Abfahrt w\u00e4hlen.');return;}
+      const tripKm=Number($('d-distance').value),desiredSoc=Number($('d-target').value),reserveSoc=Number($('d-reserve').value);
+      if(!number(tripKm)||tripKm<0||tripKm>2000||!number(desiredSoc)||desiredSoc<=0||desiredSoc>100||!number(reserveSoc)||reserveSoc<0||reserveSoc>100){toast('Fahrdaten pr\u00fcfen.');return;}
+      const clock=auto?$('d-clock').value:$('d-time').value.slice(11,16);
+      if(send('trip',{tripKm,desiredSoc,reserveSoc,departureAuto:auto,departureTime:clock,departure})){closeDialog();toast('Abfahrtsplanung an Symcon gesendet.');}
+    });
+    $('charge-form').addEventListener('submit',event=>{event.preventDefault();
+      const plugTs=tsValue($('c-time').value),unplugTs=tsValue($('c-end').value);
+      const ac=Number($('c-kwh').value),soc=Number($('c-soc-start').value),odo=Number($('c-km').value);
+      if(!number(plugTs)||!number(unplugTs)||plugTs>=unplugTs||unplugTs>Date.now()/1000+60||unplugTs-plugTs>72*3600){toast('Start und Ende pr\u00fcfen (maximal 72 Stunden).');return;}
+      if($('c-kwh').value===''||!number(ac)||ac<=0||ac>150||$('c-soc-start').value===''||!number(soc)||soc<0||soc>100||$('c-km').value===''||!Number.isInteger(odo)||odo<0){toast('Bitte AC-kWh, Start-SoC und Kilometerstand eingeben.');return;}
+      const endSocPct=$('c-soc-end').value===''?'':Number($('c-soc-end').value);
+      if(endSocPct!==''&&(!number(endSocPct)||endSocPct<0||endSocPct>100)){toast('End-SoC pr\u00fcfen');return;}
+      const data={plugTs,unplugTs,manualEnergyAcKwh:ac,odoKm:odo,socPct:soc,moment:'plug',endSocPct,externallyCharged:$('c-external').checked};
+      if(send('createManual',data)){closeDialog();toast('Ladesitzung an Symcon gesendet.');}
+    });
+  }
+  document.documentElement.dataset.theme=themeMode;
+  bindUI();
+  window.handleMessage=function(next){if(typeof next==='string'){try{next=JSON.parse(next)}catch(_err){return;}}if(next&&typeof next==='object'){state=next;render();}};
+  render();
 })();
+
 </script>
