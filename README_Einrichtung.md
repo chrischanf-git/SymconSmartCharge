@@ -220,3 +220,16 @@ Alternatives Beispiel: `[ {"time":"2026-11-23T11:00:00+01:00", "pvW":4500}, {"ti
 - `tests/test_ui.py` – getestete Smartphone-/Desktop-Interaktionen in Chromium.
 - `tests/make_previews.py` – standalone Demo-HTML erzeugen.
 - `docs/TECHNIK_KI.md` – technische Übergabe für spätere Weiterentwicklung.
+
+
+## Update 1.2.1 - Automatische Abfahrt und Design-Modi
+
+- Abfahrt automatisch: vor 12 Uhr (lokale IP-Symcon-Zeitzone) heute zur zuletzt gewaehlten Uhrzeit, sofern diese noch bevorsteht; ab 12:00 immer morgen zur zuletzt gewaehlten Uhrzeit (sonst morgen, wenn die Uhrzeit heute schon vorbei ist), auch am Wochenende.
+- In der Smartphone-Kachel unter **Naechste Abfahrt -> Aendern** kann die automatische Vorauswahl ein- oder ausgeschaltet werden. Eine manuell gespeicherte kuenftige Abfahrt bleibt bis zur naechsten manuellen Aenderung unveraendert.
+- Beim Upgrade werden alte kurzfristige Termine (bis zu 48 Stunden ab jetzt) auf automatische Tageswahl umgestellt; weiter in der Zukunft liegende manuelle Termine bleiben als manuelle Termine erhalten. Die eingestellte Uhrzeit bleibt immer erhalten.
+- Optik und Design ist je Kachel/Instanz konfigurierbar: **Dark Mode / Light Mode**, aeussere Kachelfarbe, Seitenhintergrundfarbe, Kartenfarbe sowie die bisherigen Farben, Rahmen, Rundungen und Bilder.
+- Beim Umschalten von Dark auf Light werden die bisherigen Standardfarben als helle Standardpalette interpretiert. Individuell konfigurierte Hex-Farben bleiben bestehen. Eigene Farbaenderungen in Light greifen nur auf die entsprechenden individuellen Werte; um wieder die Standardpalette zu erhalten, die Farbe auf den urspruenglichen Dunkel-Standardwert zurueckstellen.
+- Die Konfigurations-Vorschau zeigt die **gespeicherten** Farben erst nach **Uebernehmen**. Die HTML-Designvorschau ist eine separate Datei mit Beispieldaten.
+- Nur Anzeige, Design und Abfahrtsvorauswahl wurden angepasst. Der Cloud-/API-Zugriff und die Sicherheitsfreigaben bleiben unveraendert. Die Live-Steuerung bitte weiterhin deaktiviert lassen, bis alle Eingangs- und Phasenpruefungen abgeschlossen sind.
+
+Die gewaehlte Abfahrtsuhrzeit (z.B. 06:30) bleibt bei automatischer Datumswahl erhalten. Im Abfahrtsdialog kann die automatische Tageswahl aktiv bleiben, waehrend nur die Uhrzeit geaendert wird.

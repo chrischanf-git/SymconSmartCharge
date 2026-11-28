@@ -8,7 +8,7 @@ final class LunaVehicleModel
     {
         return [
             'version' => 1, 'mode' => 'smart', 'paused' => false, 'entryRequired' => false,
-            'tripKm' => 85, 'departure' => 0, 'desiredSoc' => 80.0, 'reserveSoc' => 20.0,
+            'tripKm' => 85, 'departure' => 0, 'departureAuto' => true, 'departureTime' => '07:30', 'desiredSoc' => 80.0, 'reserveSoc' => 20.0,
             'active' => null, 'history' => [], 'connected' => false,
             'learned' => ['consumption' => 14.5, 'efficiency' => 0.91, 'drivingSamples' => 0, 'efficiencySamples' => 0],
             'targetCurrent' => 0, 'reason' => 'Noch keine Daten', 'lastCommandTs' => 0,

@@ -133,3 +133,19 @@ nach `docs/previews/` verschoben. Symcon validiert alle nicht ausgenommenen
 Hauptordner als eigenstaendige Module und verlangt dort `module.json`.
 Die erlaubten Hauptordner sind: `docs`, `libs`, `imgs`, `tests`, `actions`,
 sowie tatsaechliche Modulordner (hier `SmartCharge`).
+
+
+## 1.2.1 update: Theme and automatic departure
+- Real module: `UiMode` (dark/light), `UiTileColor`, existing `UiBgColor` (page), `UiSurfaceColor` (card) in `libs/UiTheme.php`, registered automatically from `defaults()` in both modules. Colors resolve mode-specific palette for old defaults; explicit custom hex overrides remain. Config SVG preview refreshes after Apply.
+- `LunaVehicleModel::freshState()` now includes `departureAuto` and `departureTime` (HH:mm). `LunaSmartCharge::autoDepartureTs(now, clock)` calculates in local Symcon timezone. `Tick` maintains auto date while preserving clock and manual future dates. `setTrip()` accepts `departureAuto` in addition to existing fields.
+- Migration of old serialized State: terms up to 48 h are classified as automatic; later date manual; the prior local clock is extracted. User can change classification in the next-departure dialog.
+- Separate offline HTML prototype: `docs/previews/SmartCharge_Smartphone_v121.html` uses its own state and localStorage and is not yet identical to the installed controller tile. Both designs remain separate from the read-only Dashboard.
+- No change to Charge Amps API access, cloud queries or live-safety flags.
+
+
+## 1.2.1 update: Theme and automatic departure
+- Real module: `UiMode` (dark/light), `UiTileColor`, existing `UiBgColor` (page), `UiSurfaceColor` (card) in `libs/UiTheme.php`, registered automatically from `defaults()` in both modules. Colors resolve mode-specific palette for old defaults; explicit custom hex overrides remain. Config SVG preview refreshes after Apply.
+- `LunaVehicleModel::freshState()` now includes `departureAuto` and `departureTime` (HH:mm). `LunaSmartCharge::autoDepartureTs(now, clock)` calculates in local Symcon timezone. `Tick` maintains auto date while preserving clock and manual future dates. `setTrip()` accepts `departureAuto` in addition to existing fields.
+- Migration of old serialized State: terms up to 48 h are classified as automatic; later date manual; the prior local clock is extracted. User can change classification in the next-departure dialog.
+- Separate offline HTML prototype: `docs/previews/SmartCharge_Smartphone_v121.html` uses its own state and localStorage and is not yet identical to the installed controller tile. Both designs remain separate from the read-only Dashboard.
+- No change to Charge Amps API access, cloud queries or live-safety flags.

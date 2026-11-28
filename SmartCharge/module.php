@@ -181,9 +181,11 @@ class LunaSmartCharge extends IPSModule
         try {
             $now = time();
             $state = $this->state();
-            if ((int)$state['departure'] <= 0) {
-                $morning = strtotime('tomorrow 07:30');
-                $state['departure'] = $morning === false ? $now + 18 * 3600 : $morning;
+            // One daily automatic default (local Symcon timezone), no extra timer.
+            if (!empty($state['departureAuto'])) {
+                $state['departure'] = self::autoDepartureTs($now, (string)($state['departureTime'] ?? '07:30'));
+            } elseif ((int)$state['departure'] <= 0) {
+                $state['departure'] = self::autoDepartureTs($now, (string)($state['departureTime'] ?? '07:30'));
             }
             $d = $this->inputData($now);
             $conn = (bool)$d['connected'];
@@ -267,6 +269,17 @@ class LunaSmartCharge extends IPSModule
     {
         $decoded = json_decode($this->ReadAttributeString('State'), true);
         if (!is_array($decoded)) return LunaVehicleModel::freshState();
+        // Migration: future, long-range manual plans (>48 h) are preserved.
+        // Other old default dates receive the new automatic-day policy,
+        // keeping the last configured clock time, including e.g. 06:30.
+        if (!array_key_exists('departureAuto', $decoded)) {
+            $dep = (int)($decoded['departure'] ?? 0);
+            $decoded['departureAuto'] = ($dep <= time() + 2 * 86400);
+        }
+        if (!isset($decoded['departureTime']) || !preg_match('/^\d{2}:\d{2}$/D', (string)$decoded['departureTime'])) {
+            $dep = (int)($decoded['departure'] ?? 0);
+            $decoded['departureTime'] = $dep > 0 ? date('H:i', $dep) : '07:30';
+        }
         return array_replace(LunaVehicleModel::freshState(), $decoded);
     }
 
@@ -296,12 +309,38 @@ class LunaSmartCharge extends IPSModule
             $state['reserveSoc'] = $v;
         }
         if (!empty($p['departure'])) {
+            $potential = is_numeric($p['departure']) ? (int)$p['departure'] : (int)strtotime((string)$p['departure']);
+            if ($potential > 0) $state['departureTime'] = date('H:i', $potential);
+        }
+        if (array_key_exists('departureAuto', $p)) {
+            $state['departureAuto'] = (bool)$p['departureAuto'];
+        } elseif (!empty($p['departure'])) {
+            // Old clients specifying a concrete date imply a manual choice.
+            $state['departureAuto'] = false;
+        }
+        if (!empty($state['departureAuto'])) {
+            $state['departure'] = self::autoDepartureTs(time(), (string)($state['departureTime'] ?? '07:30'));
+        } elseif (!empty($p['departure'])) {
             $ts = is_numeric($p['departure']) ? (int)$p['departure'] : (int)strtotime((string)$p['departure']);
             if ($ts < time() - 300 || $ts > time() + 30 * 86400) {
                 throw new InvalidArgumentException('Abfahrt muss innerhalb der naechsten 30 Tage liegen');
             }
             $state['departure'] = $ts;
         }
+    }
+
+    /** Auto date in local Symcon timezone. Keep previously chosen departure clock time. */
+    private static function autoDepartureTs(int $now, string $clock = '07:30'): int
+    {
+        if (!preg_match('/^(\d{2}):(\d{2})$/D', $clock, $matches)) $clock = '07:30';
+        [$hour, $minute] = array_map('intval', explode(':', $clock));
+        if ($hour > 23 || $minute > 59) { $hour = 7; $minute = 30; }
+        $current = (new DateTimeImmutable('@' . $now))->setTimezone(new DateTimeZone(date_default_timezone_get()));
+        $departure = $current->setTime($hour, $minute, 0);
+        if ((int)$current->format('G') >= 12 || $departure->getTimestamp() <= $now) {
+            $departure = $departure->modify('+1 day');
+        }
+        return $departure->getTimestamp();
     }
 
     private function capacity(): float
@@ -504,6 +543,7 @@ class LunaSmartCharge extends IPSModule
             'routeImpossible' => $decision['routeImpossible'],
             'neededAcKwh' => $decision['neededAcKwh'], 'forecastAcKwh' => $decision['forecastAcKwh'],
             'tripKm' => $state['tripKm'], 'departure' => $state['departure'],
+            'departureAuto' => !empty($state['departureAuto']), 'departureTime' => (string)($state['departureTime'] ?? '07:30'),
             'desiredSoc' => $state['desiredSoc'], 'reserveSoc' => $state['reserveSoc'],
             'houseBatteryReservePct' => $this->ReadPropertyInteger('BatteryReservePct'),
             'pvW' => $d['pvW'], 'gridW' => $d['gridW'], 'batteryW' => $d['batW'],

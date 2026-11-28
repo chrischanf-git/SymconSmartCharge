@@ -7,6 +7,8 @@ final class LunaUiTheme
     public static function defaults(): array
     {
         return [
+            'UiMode' => 'dark',
+            'UiTileColor' => '#0B100F',
             'UiAccentColor' => '#47E19C',
             'UiBgColor' => '#0B100F',
             'UiSurfaceColor' => '#151D1A',
@@ -32,14 +34,33 @@ final class LunaUiTheme
         return $fallback;
     }
 
-    public static function css(array $cfg): string
+    /** Mode-aware defaults. Existing custom hex colors remain configured. */
+    public static function effectiveColors(array $cfg): array
     {
         $d = self::defaults();
+        $light = [
+            'UiTileColor' => '#DDEBE1',
+            'UiAccentColor' => '#167653',
+            'UiBgColor' => '#F5F8F5',
+            'UiSurfaceColor' => '#FFFFFF',
+            'UiTextColor' => '#1D2A22',
+            'UiMutedColor' => '#52695D',
+            'UiBorderColor' => '#C9D9CD',
+        ];
+        $mode = ($cfg['UiMode'] ?? 'dark') === 'light' ? 'light' : 'dark';
         $colors = [];
-        foreach (['Accent', 'Bg', 'Surface', 'Text', 'Muted', 'Border'] as $name) {
-            $key = 'Ui' . $name . 'Color';
-            $colors[$name] = self::color($cfg[$key] ?? '', $d[$key]);
+        foreach (array_keys($light) as $key) {
+            $saved = self::color($cfg[$key] ?? $d[$key], $d[$key]);
+            $colors[$key] = ($mode === 'light' && strcasecmp($saved, $d[$key]) === 0)
+                ? $light[$key] : $saved;
         }
+        return $colors;
+    }
+
+    public static function css(array $cfg): string
+    {
+        $colors = self::effectiveColors($cfg);
+        $mode = ($cfg['UiMode'] ?? 'dark') === 'light' ? 'light' : 'dark';
         $radius = max(0, min(38, (int)($cfg['UiRadiusPx'] ?? 20)));
         $border = max(0, min(4, (int)($cfg['UiBorderPx'] ?? 1)));
         $gap = max(6, min(30, (int)($cfg['UiGapPx'] ?? 13)));
@@ -47,14 +68,19 @@ final class LunaUiTheme
         $fit = in_array($cfg['UiPhotoFit'] ?? '', ['cover','contain'], true) ? $cfg['UiPhotoFit'] : 'cover';
         $pos = in_array($cfg['UiPhotoPosition'] ?? '', ['center','top','bottom'], true) ? $cfg['UiPhotoPosition'] : 'center';
         $show = !empty($cfg['UiShowPhoto']) ? '' : '.photo{display:none!important}.car-card{grid-template-columns:1fr!important}';
-        return ':root{--bg:' . $colors['Bg'] . ';--surface:' . $colors['Surface'] .
-            ';--surface2:' . $colors['Surface'] . ';--text:' . $colors['Text'] .
-            ';--muted:' . $colors['Muted'] . ';--line:' . $colors['Border'] .
-            ';--accent:' . $colors['Accent'] . ';--mint:' . $colors['Accent'] .
-            ';--accent-ink:' . self::contrastInk($colors['Accent']) .
+        return ':root{color-scheme:' . $mode . ';--tile:' . $colors['UiTileColor'] .
+            ';--bg:' . $colors['UiBgColor'] . ';--surface:' . $colors['UiSurfaceColor'] .
+            ';--surface2:' . $colors['UiSurfaceColor'] . ';--text:' . $colors['UiTextColor'] .
+            ';--muted:' . $colors['UiMutedColor'] . ';--line:' . $colors['UiBorderColor'] .
+            ';--accent:' . $colors['UiAccentColor'] . ';--mint:' . $colors['UiAccentColor'] .
+            ';--accent-ink:' . self::contrastInk($colors['UiAccentColor']) .
             ';--radius:' . $radius . 'px;--border-size:' . $border . 'px;--card-gap:' . $gap .
             'px;--photo-height:' . $height . 'px;--photo-fit:' . $fit .
-            ';--photo-pos:' . $pos . ';}' . $show;
+            ';--photo-pos:' . $pos . ';}' .
+            'html,body{background:var(--tile);color-scheme:' . $mode . ';}' .
+            '.app,.board{background:var(--bg);min-height:100vh;}' .
+            '.field input,.field select{color-scheme:' . $mode . ';}' .
+            $show;
     }
 
     private static function contrastInk(string $color): string
@@ -102,24 +128,27 @@ final class LunaUiTheme
 
     public static function previewUri(array $cfg): string
     {
-        $d = self::defaults();
-        $bg = self::color($cfg['UiBgColor'] ?? '', $d['UiBgColor']);
-        $surface = self::color($cfg['UiSurfaceColor'] ?? '', $d['UiSurfaceColor']);
-        $accent = self::color($cfg['UiAccentColor'] ?? '', $d['UiAccentColor']);
-        $line = self::color($cfg['UiBorderColor'] ?? '', $d['UiBorderColor']);
-        $text = self::color($cfg['UiTextColor'] ?? '', $d['UiTextColor']);
+        $colors = self::effectiveColors($cfg);
+        $tile = $colors['UiTileColor'];
+        $bg = $colors['UiBgColor'];
+        $surface = $colors['UiSurfaceColor'];
+        $accent = $colors['UiAccentColor'];
+        $line = $colors['UiBorderColor'];
+        $text = $colors['UiTextColor'];
         $radius = max(0, min(38, (int)($cfg['UiRadiusPx'] ?? 20)));
         $stroke = max(0, min(4, (int)($cfg['UiBorderPx'] ?? 1)));
-        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="430" height="166" viewBox="0 0 430 166">' .
-            '<rect x="0" y="0" width="430" height="166" rx="12" fill="' . $bg . '"/>' .
-            '<rect x="14" y="14" width="402" height="138" rx="' . $radius . '" fill="' . $surface . '" stroke="' . $line . '" stroke-width="' . $stroke . '"/>' .
-            '<circle cx="55" cy="62" r="27" fill="none" stroke="' . $accent . '" stroke-width="7"/>' .
-            '<text x="95" y="52" fill="' . $text . '" font-size="16" font-family="Arial" font-weight="bold">Luna SmartCharge</text>' .
-            '<text x="95" y="75" fill="' . $text . '" font-size="11" font-family="Arial">Designvorschau nach Anwenden</text>' .
-            '<rect x="27" y="108" width="180" height="30" rx="8" fill="' . $accent . '"/>' .
-            '<text x="63" y="128" fill="' . self::contrastInk($accent) . '" font-size="12" font-family="Arial" font-weight="bold">Smart laden</text>' .
-            '<rect x="222" y="108" width="180" height="30" rx="8" fill="none" stroke="' . $line . '" stroke-width="' . max(1,$stroke) . '"/>' .
-            '<text x="262" y="128" fill="' . $text . '" font-size="12" font-family="Arial">Jetzt laden</text>' .
+        $mode = ($cfg['UiMode'] ?? 'dark') === 'light' ? 'Light' : 'Dark';
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="430" height="177" viewBox="0 0 430 177">' .
+            '<rect width="430" height="177" rx="12" fill="' . $tile . '"/>' .
+            '<rect x="10" y="10" width="410" height="157" rx="9" fill="' . $bg . '"/>' .
+            '<rect x="21" y="21" width="388" height="135" rx="' . $radius . '" fill="' . $surface . '" stroke="' . $line . '" stroke-width="' . $stroke . '"/>' .
+            '<circle cx="56" cy="71" r="24" fill="none" stroke="' . $accent . '" stroke-width="6"/>' .
+            '<text x="94" y="60" fill="' . $text . '" font-size="16" font-family="Arial" font-weight="bold">Luna SmartCharge - ' . $mode . '</text>' .
+            '<text x="94" y="82" fill="' . $text . '" font-size="11" font-family="Arial">Kachel / Hintergrund / Karte</text>' .
+            '<rect x="33" y="105" width="169" height="34" rx="8" fill="' . $accent . '"/>' .
+            '<text x="69" y="127" fill="' . self::contrastInk($accent) . '" font-size="12" font-family="Arial" font-weight="bold">Smart laden</text>' .
+            '<rect x="222" y="105" width="169" height="34" rx="8" fill="none" stroke="' . $line . '" stroke-width="' . max(1,$stroke) . '"/>' .
+            '<text x="258" y="127" fill="' . $text . '" font-size="12" font-family="Arial">Jetzt laden</text>' .
             '</svg>';
         return 'data:image/svg+xml;base64,' . base64_encode($svg);
     }
@@ -127,10 +156,15 @@ final class LunaUiTheme
     public static function formPanel(string $title = 'Optik und Design'): array
     {
         return ['type' => 'ExpansionPanel', 'caption' => $title, 'items' => [
-            ['type' => 'Label', 'caption' => 'Farben, Rundungen und Bild getrennt fuer diese Ansicht anpassen. Aenderungen werden nach Uebernehmen und Neuladen sichtbar.'],
+            ['type' => 'Label', 'caption' => 'Dark/Light und Farben separat fuer diese Kachel einstellen. Die Vorschau aktualisiert sich nach Uebernehmen. Eigene Farben ersetzen nur die entsprechenden Standardfarben.'],
+            ['type' => 'Select', 'name' => 'UiMode', 'caption' => 'Darstellung', 'options' => [
+                ['caption' => 'Dark Mode', 'value' => 'dark'],
+                ['caption' => 'Light Mode', 'value' => 'light'],
+            ]],
+            ['type' => 'SelectColor', 'name' => 'UiTileColor', 'caption' => 'Kachelfarbe (aeusserer Bereich)', 'allowTransparent' => false],
             ['type' => 'SelectColor', 'name' => 'UiAccentColor', 'caption' => 'Akzentfarbe', 'allowTransparent' => false],
-            ['type' => 'SelectColor', 'name' => 'UiBgColor', 'caption' => 'Hintergrundfarbe', 'allowTransparent' => false],
-            ['type' => 'SelectColor', 'name' => 'UiSurfaceColor', 'caption' => 'Kartenfarbe', 'allowTransparent' => false],
+            ['type' => 'SelectColor', 'name' => 'UiBgColor', 'caption' => 'Hintergrundfarbe (zwischen den Karten)', 'allowTransparent' => false],
+            ['type' => 'SelectColor', 'name' => 'UiSurfaceColor', 'caption' => 'Kartenfarbe (Inhaltselemente)', 'allowTransparent' => false],
             ['type' => 'SelectColor', 'name' => 'UiBorderColor', 'caption' => 'Rahmenfarbe', 'allowTransparent' => false],
             ['type' => 'SelectColor', 'name' => 'UiTextColor', 'caption' => 'Textfarbe', 'allowTransparent' => false],
             ['type' => 'SelectColor', 'name' => 'UiMutedColor', 'caption' => 'Sekundaere Schriftfarbe', 'allowTransparent' => false],

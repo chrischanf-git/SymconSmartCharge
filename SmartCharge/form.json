@@ -2,7 +2,7 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "Luna SmartCharge v1.2.0 - Smartphone-Kachel und separater Dashboard-Typ. Bestehende Ladefunktionen bleiben erhalten; Live weiterhin standardmaessig aus."
+      "caption": "Luna SmartCharge v1.2.1 - Smartphone-Kachel und separater Dashboard-Typ. Bestehende Ladefunktionen bleiben erhalten; Live weiterhin standardmaessig aus."
     },
     {
       "type": "NumberSpinner",
