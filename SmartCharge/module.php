@@ -5,6 +5,7 @@
  */
 declare(strict_types=1);
 require_once __DIR__ . '/../libs/VehicleModel.php';
+require_once __DIR__ . '/../libs/SessionTracker.php';
 require_once __DIR__ . '/../libs/ChargePlanner.php';
 require_once __DIR__ . '/../libs/EnergyManagerForecast.php';
 // Ein unvollstaendiges GitHub-Update darf das gesamte Modul nicht blockieren.
@@ -49,6 +50,8 @@ class LunaSmartCharge extends IPSModule
         $this->RegisterPropertyInteger('MaxGridImportW', 0);
         $this->RegisterPropertyInteger('MaxDataAgeS', 210);
         $this->RegisterPropertyInteger('CommandIntervalS', 120);
+        $this->RegisterPropertyInteger('SessionDisconnectConfirmS', 180);
+        $this->RegisterPropertyInteger('SessionMaxGapHours', 36);
         $this->RegisterPropertyBoolean('LiveControl', false); // sicherer Standard: Dry-Run
         $this->RegisterPropertyBoolean('CurrentControlVerified', false);
         $this->RegisterPropertyBoolean('HardwareProtectionConfirmed', false);
@@ -78,6 +81,8 @@ class LunaSmartCharge extends IPSModule
         $this->RegisterVariableString('ForecastSource', 'Aktive Prognosequelle', '', 140);
         $this->RegisterVariableFloat('EnergyManagerCoverage', 'SEM-Prognose Abdeckung (%)', '', 150);
         $this->RegisterVariableString('EnergyManagerSnapshot', 'SEM Forecast ID', '', 160);
+        $this->RegisterVariableString('ActiveApiSession', 'Charge Amps Session-ID', '', 170);
+        $this->RegisterVariableString('SessionSyncStatus', 'Ladesitzung: Verbindungsabgleich', '', 180);
         $this->EnableAction('Mode');
         $this->EnableAction('Paused');
         // HTML-SDK Typ 1 (ab Symcon 7.1). Die benannte Konstante gibt es erst in neueren Versionen.
@@ -95,6 +100,8 @@ class LunaSmartCharge extends IPSModule
         $this->RegisterVariableString('ForecastSource', 'Aktive Prognosequelle', '', 140);
         $this->RegisterVariableFloat('EnergyManagerCoverage', 'SEM-Prognose Abdeckung (%)', '', 150);
         $this->RegisterVariableString('EnergyManagerSnapshot', 'SEM Forecast ID', '', 160);
+        $this->RegisterVariableString('ActiveApiSession', 'Charge Amps Session-ID', '', 170);
+        $this->RegisterVariableString('SessionSyncStatus', 'Ladesitzung: Verbindungsabgleich', '', 180);
         $this->SetTimerInterval('Tick', 60000);
         // Keine Netzabfrage; nur bereits gespeicherte Symcon-Variablen.
         $this->Tick();
@@ -232,36 +239,15 @@ class LunaSmartCharge extends IPSModule
                 $state['departure'] = self::autoDepartureTs($now, (string)($state['departureTime'] ?? '07:30'));
             }
             $d = $this->inputData($now);
-            $conn = (bool)$d['connected'];
-            $wasConn = (bool)($state['connected'] ?? false);
-            // Keine falschen Stecksitzungen bei veraltetem Cloudstatus.
-            // Ein Faulted-/Fehlerstatus sagt NICHT zuverlaessig aus, ob der
-            // Stecker entfernt wurde. Bestehende Ladesitzung erst bei einer
-            // folgenden eindeutigen Statusmeldung beenden oder fortsetzen.
-            // Die Reglereingabe bleibt bei Faulted trotzdem 'connected=false'.
-            if ($d['chargerFresh'] && !$d['chargerFault']) {
-                if ($conn && !$wasConn) {
-                    $state['active'] = LunaVehicleModel::newSession($now, $d['meterKwh'], $d['apiSessionId'], true);
-                    $state['entryRequired'] = true;
-                }
-                if ($conn && $state['active'] === null) {
-                    $state['active'] = LunaVehicleModel::newSession($now, $d['meterKwh'], $d['apiSessionId'], true);
-                    $state['entryRequired'] = true;
-                }
-                if (!$conn && $wasConn && $state['active'] !== null) {
-                    $state['active']['unplugTs'] = $now;
-                    array_unshift($state['history'], $state['active']);
-                    $state['history'] = array_slice($state['history'], 0, 50);
-                    $state['active'] = null;
-                    $state['entryRequired'] = false;
-                    $state['learned'] = LunaVehicleModel::learn($state['history'], null, $this->capacity());
-                }
-                $state['connected'] = $conn;
-                if ($conn && $state['active'] !== null) {
-                    LunaVehicleModel::updateMeter($state['active'], $d['meterKwh'], $d['apiSessionId'], $now,
-                        (float)$this->ReadPropertyInteger('VehicleAcMaxW') / 1000);
-                }
-            }
+            // Stable physical plug session across cloud outages / API reboots.
+            // Never infer unplugging from stale status, Faulted or one Available.
+            $d['capacityKwh'] = $this->capacity();
+            LunaSessionTracker::observe(
+                $state, $d, $now,
+                (float)$this->ReadPropertyInteger('VehicleAcMaxW') / 1000.0,
+                $this->ReadPropertyInteger('SessionDisconnectConfirmS'),
+                $this->ReadPropertyInteger('SessionMaxGapHours')
+            );
             // Glaettung ohne sekundenlange Timer: zwei gueltige Tick-Messungen bis PV-Start.
             if ($d['sensorsFresh']) {
                 $instant = min(max(0.0, (float)$d['pvW']), max(0.0, (float)$d['wallboxW'] - (float)$d['gridW']
@@ -416,22 +402,29 @@ class LunaSmartCharge extends IPSModule
     {
         $age = $this->ReadPropertyInteger('MaxDataAgeS');
         $idRaw = $this->id('CA_LUNA_RAW');
-        $rawAge = $idRaw > 0 ? $now - (int)(IPS_GetVariable($idRaw)['VariableUpdated'] ?? 0) : PHP_INT_MAX;
+        $rawUpdated = $idRaw ? (int)(IPS_GetVariable($idRaw)['VariableUpdated'] ?? 0) : 0;
+        $rawAge = $rawUpdated > 0 ? $now - $rawUpdated : PHP_INT_MAX;
         $statusID = $this->id('CA_LUNA_CONNECTOR_STATUS');
         $status = $statusID ? strtolower(trim((string)GetValue($statusID))) : '';
         $statusAge = $statusID ? $now - (int)(IPS_GetVariable($statusID)['VariableUpdated'] ?? 0) : PHP_INT_MAX;
-        // Charge Amps / OCPP: Faulted wird bei einem Stecker-/Wallboxproblem
-        // als eigener Fehlerzustand gemeldet. Varianten in alten Skripten
-        // (z. B. 'Faultet') mit abfangen, ohne beliebige Statusnamen zu raten.
+        // CA_LUNA_CP_STATUS comes from status.status and can indicate that the
+        // charger is offline EVEN IF connectorStatuses[] still says Charging.
+        $cpId = $this->id('CA_LUNA_CP_STATUS');
+        $cpStatus = $cpId ? strtolower(trim((string)GetValue($cpId))) : '';
+        $cpAge = $cpId ? $now - (int)(IPS_GetVariable($cpId)['VariableUpdated'] ?? 0) : PHP_INT_MAX;
+        $cloudOffline = in_array($cpStatus, ['offline', 'unavailable', 'disconnected', 'not connected'], true)
+            && $cpAge >= 0 && $cpAge <= $age;
         $fault = preg_match('/^(?:faulted|faultet|fault|error|fehler|stoerung|störung)(?:$|[\s:;()\-\/])/ui', $status) === 1;
-        $connected = !$fault && in_array($status, ['preparing', 'charging', 'suspendedev', 'suspendedevse', 'finishing'], true);
+        $connected = !$fault && in_array($status, ['connected', 'preparing', 'charging', 'suspendedev', 'suspendedevse', 'finishing'], true);
         $apiId = $this->id('CA_LUNA_SESSION_ID');
         $meterID = $this->id('CA_LUNA_TOTAL_KWH');
         $powerID = $this->id('CA_LUNA_POWER_KW');
         $enableID = $this->id('CA_LUNA_ENABLE');
         $currentID = $this->id('CA_LUNA_MAX_CURRENT');
         $m = $meterID ? GetValue($meterID) : null;
-        $meter = is_numeric($m) && (float)$m >= 0 ? (float)$m : null;
+        $meter = is_numeric($m) && is_finite((float)$m) && (float)$m >= 0 ? (float)$m : null;
+        $meterUpdated = $meterID ? (int)(IPS_GetVariable($meterID)['VariableUpdated'] ?? 0) : 0;
+        $powerUpdated = $powerID ? (int)(IPS_GetVariable($powerID)['VariableUpdated'] ?? 0) : 0;
         $wallboxW = $powerID ? max(0, (float)GetValue($powerID) * 1000.0) : 0.0;
         [$pv, $fpv] = $this->sensor($this->ReadPropertyInteger('PvPowerID'), $now, $age);
         [$grid, $fgrid] = $this->sensor($this->ReadPropertyInteger('GridPowerID'), $now, $age);
@@ -439,13 +432,16 @@ class LunaSmartCharge extends IPSModule
         [$bat, $fbat] = $this->sensor($this->ReadPropertyInteger('BatteryPowerID'), $now, $age);
         [$house, $fhouse] = $this->sensor($this->ReadPropertyInteger('HousePowerID'), $now, $age);
         [$heat, $fheat] = $this->sensor($this->ReadPropertyInteger('HeatPumpPowerID'), $now, $age);
-        $chargerFresh = $rawAge >= 0 && $rawAge <= $age && $status !== '';
+        $chargerFresh = $rawAge >= 0 && $rawAge <= $age && $status !== '' && !$cloudOffline;
         // Zur Anzeige einer aktuellen Stoerung reicht auch eine frisch
         // aktualisierte Connector-Statusvariable. Ein veraltetes RAW bleibt
         // dabei fuer Ladebefehle/Leistungsregelung weiterhin UNGUELTIG.
         $faultFresh = $fault && ($chargerFresh || ($statusAge >= 0 && $statusAge <= $age));
         return [
             'connected' => $connected, 'chargerFresh' => $chargerFresh, 'chargerFault' => $fault,
+            'chargerOffline' => !$chargerFresh || $cloudOffline, 'chargePointStatus' => $cpStatus,
+            'rawUpdated' => $rawUpdated, 'meterUpdated' => $meterUpdated, 'wallboxPowerUpdated' => $powerUpdated,
+            'maxDataAgeS' => $age,
             'chargerFaultFresh' => $faultFresh,
             'chargerAge' => $rawAge === PHP_INT_MAX ? null : $rawAge,
             'connectorStatus' => $status, 'apiSessionId' => $apiId ? (string)GetValue($apiId) : '',
@@ -699,17 +695,21 @@ class LunaSmartCharge extends IPSModule
 
     private function outputVariables(array $state, array $decision, array $d, array $planning, int $now): void
     {
-        $est = $decision['estimate'];
+        $est = $this->displayEstimate($state, $decision['estimate']);
         $this->writeIfChanged('Mode', $state['mode'] === 'now' ? 1 : 0);
         $this->writeIfChanged('Paused', (bool)$state['paused']);
         $this->writeIfChanged('EntryRequired', (bool)$state['entryRequired']);
         $this->writeIfChanged('VehicleSoC', (float)($est['soc'] ?? 0));
         $this->writeIfChanged('VehicleRange', (float)($est['rangeKm'] ?? 0));
         $this->writeIfChanged('ChargeEnergy', (float)($state['active']['energyAcKwh'] ?? 0));
+        $this->writeIfChanged('ActiveApiSession', (string)($state['active']['apiSessionId'] ?? ''));
+        $this->writeIfChanged('SessionSyncStatus', (string)($state['sessionSync'] ?? 'ok')); 
         $this->writeIfChanged('TargetCurrent', (int)$decision['amps']);
         $this->writeIfChanged('Reason', (string)$decision['reason']);
         $this->writeIfChanged('Simulation', !$this->mayLive());
-        $this->writeIfChanged('DataQuality', $est['quality'] . ($d['sensorsFresh'] ? '' : ' | Energiedaten nicht aktuell'));
+        $sync = (string)($state['sessionSync'] ?? 'ok');
+        $this->writeIfChanged('DataQuality', $est['quality'] . ($d['sensorsFresh'] ? '' : ' | Energiedaten nicht aktuell') .
+            ($sync === 'ok' ? '' : ' | Sitzung: ' . $sync));
         $manager = $planning['manager'];
         $this->writeIfChanged('EnergyManagerStatus', (string)$manager['status']);
         $this->writeIfChanged('ForecastSource', (string)$planning['selectedSource']);
@@ -725,6 +725,27 @@ class LunaSmartCharge extends IPSModule
         );
         $this->writeIfChanged('PlanPreview', $plan['note'] . ' | Quelle: ' . $planning['selectedSource'] .
             ' | Netz-Ergaenzung ca. ' . ($plan['minGridAcKwh'] === null ? '?' : number_format($plan['minGridAcKwh'], 1, ',', '.')) . ' kWh');
+    }
+
+    /**
+     * Display-only fallback: if the API meter becomes unreliable, show the
+     * LAST known estimate rather than visually resetting the progress bar.
+     * The charge regulator itself continues to use its strictly verified
+     * estimate and never consumes this display-only value.
+     */
+    private function displayEstimate(array $state, array $regulatorEstimate): array
+    {
+        if (!empty($regulatorEstimate['valid']) || empty($state['active'])
+            || ($state['active']['socAnchorPct'] ?? null) === null) {
+            return $regulatorEstimate;
+        }
+        $sample = $state['active'];
+        $sample['meterValid'] = true; // only known, already accepted kWh in state
+        $known = LunaVehicleModel::estimate($sample, $this->capacity(), $state['learned']);
+        if (empty($known['valid'])) return $regulatorEstimate;
+        $known['stale'] = true;
+        $known['quality'] = 'Letzter bestaetigter SoC-Stand; Zaehlerluecke noch offen';
+        return $known;
     }
 
     private function writeIfChanged(string $ident, $value): void
@@ -760,15 +781,19 @@ class LunaSmartCharge extends IPSModule
                 'externallyCharged' => $row['externallyCharged'], 'entrySkipped' => $row['entrySkipped']
             ];
         }
+        $displayEstimate = $this->displayEstimate($state, $decision['estimate']);
         return [
             'now' => $now, 'isDemo' => false, 'isLive' => $this->mayLive(),
             'connected' => $d['connected'], 'chargerFresh' => $d['chargerFresh'],
+            'chargerOffline' => $d['chargerOffline'], 'chargePointStatus' => $d['chargePointStatus'],
             'chargerFault' => $d['chargerFault'], 'chargerFaultFresh' => $d['chargerFaultFresh'],
             'sensorsFresh' => $d['sensorsFresh'], 'chargerAge' => $d['chargerAge'],
             'connectorStatus' => $d['connectorStatus'], 'chargerEnabled' => $d['chargerEnable'],
             'mode' => $state['mode'], 'paused' => $state['paused'], 'entryRequired' => $state['entryRequired'],
             'active' => $state['active'] === null ? null : [
                 'id' => $state['active']['id'], 'plugTs' => $state['active']['plugTs'],
+                'apiSessionId' => (string)($state['active']['apiSessionId'] ?? ''),
+                'apiSessionIds' => $state['active']['apiSessionIds'] ?? [],
                 'energyAcKwh' => $state['active']['energyAcKwh'], 'meterValid' => $state['active']['meterValid'],
                 'meterIssue' => $state['active']['meterIssue'], 'odoKm' => $state['active']['odoKm'],
                 'socAnchorPct' => $state['active']['socAnchorPct'],
@@ -776,7 +801,13 @@ class LunaSmartCharge extends IPSModule
                 'entrySkipped' => $state['active']['entrySkipped']
             ],
             'history' => $history,
-            'estimate' => $decision['estimate'], 'learned' => $state['learned'],
+            'sessionSync' => (string)($state['sessionSync'] ?? 'ok'),
+            'sessionGapStartTs' => (int)($state['sessionLastGapFrom'] ?? 0),
+            'sessionGapEndTs' => (int)($state['sessionLastGapTo'] ?? 0),
+            'sessionLastRecoveredKwh' => (float)($state['sessionLastRecoveredKwh'] ?? 0),
+            'sessionOfflineSince' => (int)($state['sessionOfflineSince'] ?? 0),
+            'sessionDisconnectPending' => ((int)($state['disconnectCandidateSince'] ?? 0) > 0),
+            'estimate' => $displayEstimate, 'learned' => $state['learned'],
             'learningEvidence' => $learningEvidence,
             'energyManager' => $planning['manager'], 'planning' => $planSummary,
             'forecastSource' => $planning['selectedSource'], 'dwdForecastAcKwh' => $planning['dwdKwh'],

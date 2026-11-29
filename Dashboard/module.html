@@ -73,27 +73,28 @@ function render(){
  const chargerStatus=String(s.connectorStatus||'').trim().toLowerCase();
  const fault=s.chargerFaultFresh===true || (s.chargerFresh && (s.chargerFault===true || /^(?:faulted|faultet|fault|error|fehler|stoerung|störung)(?:$|[\s:;()\-\/])/i.test(chargerStatus)));
  const unavailable=s.chargerFresh && (chargerStatus==='unavailable'||chargerStatus==='reserved');
- txt('charging',fmt(typeof s.wallboxW==='number'?s.wallboxW/1000:null));
- txt('connector',fault?'Wallbox-Störung':!s.chargerFresh?'Status prüfen':unavailable?'Wallbox nicht verfügbar':s.connected?'Fahrzeug verbunden':'Nicht angesteckt');
+ const offline=s.chargerOffline===true || !s.chargerFresh;
+ txt('charging',fmt(!offline && typeof s.wallboxW==='number'?s.wallboxW/1000:null));
+ txt('connector',fault?'Wallbox-Störung':offline?'Luna offline':unavailable?'Wallbox nicht verfügbar':s.connected?'Fahrzeug verbunden':'Nicht angesteckt');
  $('connector').classList.toggle('fault',!!fault);
  txt('range',valid?fmt(est.rangeKm,0):'--');txt('soc',valid?fmt(est.soc,0)+' %':'-- %');txt('ac-energy',fmt(s.active?.energyAcKwh??null,2));
- txt('vehicle-state',fault?'Luna meldet '+String(s.connectorStatus||'Faulted')+' – Stecker/Wallbox prüfen':!s.chargerFresh?'Wallboxstatus veraltet':unavailable?'Wallbox nicht verfügbar':!s.connected?'Kein Fahrzeug angesteckt':s.paused?'Laden pausiert':s.wallboxW>150?'Fahrzeug l\u00e4dt':'Fahrzeug angeschlossen');
+ txt('vehicle-state',fault?'Luna meldet '+String(s.connectorStatus||'Faulted')+' – Stecker/Wallbox prüfen':offline?'Luna offline – letzter Ladezaehlerstand bleibt erhalten':unavailable?'Wallbox nicht verfügbar':!s.connected?'Kein Fahrzeug angesteckt':s.paused?'Laden pausiert':s.wallboxW>150?'Fahrzeug l\u00e4dt':'Fahrzeug angeschlossen');
  $('vehicle-state').classList.toggle('fault',!!fault);
  const max=12000;
- const bars=[['pv',s.pvW],['house',s.houseW],['wp',s.heatPumpW],['wall',s.wallboxW],['grid',typeof s.gridW==='number'?Math.max(0,s.gridW):null]];
+ const bars=[['pv',s.pvW],['house',s.houseW],['wp',s.heatPumpW],['wall',offline?null:s.wallboxW],['grid',typeof s.gridW==='number'?Math.max(0,s.gridW):null]];
  bars.forEach(([id,value])=>{txt('flow-'+id,kw(value));$('bar-'+id).style.width=typeof value==='number'?Math.min(100,Math.max(0,value)/max*100)+'%':'0%'})
  txt('battery-power',typeof s.batteryW==='number'?kw(s.batteryW)+' '+(s.batteryW>0?'Entladung':'Laden'):'--');txt('current',fmt(s.chargerCurrent,0)+' A');
  txt('target-current',fmt(s.targetCurrent,0));txt('forecast',fmt(s.forecastAcKwh,1));txt('needed',fmt(s.neededAcKwh,1));
  txt('forecast-source',s.forecastSource||'Keine');
  txt('forecast-quality',s.energyManager?.configured?(s.energyManager.status||'--'):'DWD / keine SEM-Quelle');
  txt('mode',s.mode==='now'?'JETZT LADEN':'SMART LADEN');txt('decision-title',fault?'Wallbox-Störung':s.urgent?'Abfahrtsgarantie':(s.targetCurrent>0?'Laden wird freigegeben':'Ladung wartet'));txt('reason',s.reason||'--');
- txt('live-note',fault?'LUNA-STÖRUNG: Keine Ladefreigabe durch SmartCharge.':DEMO?'Vorschau mit Beispieldaten; keine Steuerbefehle.':s.isLive?'LIVE: Steuerbefehle nur durch Controller und Sicherheitsfreigaben.':'SIMULATION: Keine Steuerbefehle an die Wallbox.');
+ txt('live-note',offline?'LUNA OFFLINE: Keine aktuellen Leistungswerte. Eine laufende Sitzung bleibt gespeichert.':fault?'LUNA-STÖRUNG: Keine Ladefreigabe durch SmartCharge.':DEMO?'Vorschau mit Beispieldaten; keine Steuerbefehle.':s.isLive?'LIVE: Steuerbefehle nur durch Controller und Sicherheitsfreigaben.':'SIMULATION: Keine Steuerbefehle an die Wallbox.');
  txt('departure',timeFmt(s.departure));txt('trip-km',fmt(s.tripKm,0)+' km');txt('trip-target',fmt(s.targetSoc,0)+' %');
  const percentage=valid?Math.min(100,Math.max(0,est.soc/(Math.max(1,s.targetSoc))*100)):0;$('trip-progress').style.width=percentage+'%';
  txt('goal-notice',!valid?'Kein Fahrzeug-SoC erfasst: Abfahrtsgarantie derzeit nicht berechenbar.':s.routeImpossible?'Fahrziel gegebenenfalls nicht erreichbar.':s.urgent?'Rechtzeitiges Laden wird priorisiert.':'Prognose und Fahrziel werden in der Ladeplanung ber\u00fccksichtigt.');
  txt('consumption',fmt(s.learned?.consumption,1));txt('efficiency',fmt(typeof s.learned?.efficiency==='number'?s.learned.efficiency*100:null,1));
  txt('sample-count','Lernbasis: '+(s.learned?.drivingSamples||0)+' Fahrten, '+(s.learned?.efficiencySamples||0)+' gemessene Ladevorg\u00e4nge.');
- txt('detail-heat',kw(s.heatPumpW));txt('detail-house',kw(s.houseW));txt('detail-quality',s.sensorsFresh?'Aktuell':'Nicht aktuell');txt('detail-status',s.connectorStatus||'--');
+ txt('detail-heat',kw(s.heatPumpW));txt('detail-house',kw(s.houseW));txt('detail-quality',s.sensorsFresh?'Aktuell':'Nicht aktuell');txt('detail-status',offline?'Luna offline':(s.connectorStatus||'--'));
  const h=$('history');h.textContent='';if(!s.history||!s.history.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=3;td.className='none';td.textContent='Noch keine Sitzungen vorhanden.';tr.append(td);h.append(tr)}else{s.history.slice(0,5).forEach(row=>{const tr=document.createElement('tr');const values=[new Date(row.plugTs*1000).toLocaleDateString('de-DE'),fmt(row.energyAcKwh,2)+' kWh',row.socAnchorPct===null?'--':fmt(row.socAnchorPct,0)+' %'];values.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});h.append(tr)})}
 }
 window.handleMessage=function(message){if(typeof message==='string'){try{message=JSON.parse(message)}catch(e){return}}if(!message||typeof message!=='object')return;data=message;render()};

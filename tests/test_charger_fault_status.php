@@ -79,11 +79,19 @@ foreach (['Faulted','Faultet','Faulted: Connector','Error'] as $errorStatus) {
     must($state['active']!==null && $state['active']['id']===$activeId && !$state['history'],
         "$errorStatus: laufende Sitzung zu frueh als Abstecken gespeichert");
 }
-// Reale Stecktrennung: erst bei 'Available' die Sitzung beenden.
+// Ein einziges Available ist nach Faulted NICHT sicher. Mehrere unabhaengige
+// RAW-Polls und mindestens 180 s stabile Trennung sind erforderlich.
 $GLOBALS['T_VALUES'][$statusId]='Available';
 $m->Tick();
 $after=json_decode($m->attrs['State'],true);
-must($after['active']===null && count($after['history'])===1, 'Available nach Faulted beendet die alte Sitzung nicht');
+must($after['active']!==null && count($after['history'])===0, 'Available einmalig darf nicht sofort beenden');
+$after['disconnectCandidateSince']=time()-200;
+$after['disconnectCandidateRawTs']=time()-40;
+$m->attrs['State']=json_encode($after);
+$GLOBALS['T_UPDATED'][$rawId]=time();
+$m->Tick();
+$after=json_decode($m->attrs['State'],true);
+must($after['active']===null && count($after['history'])===1, 'Erst bestaetigtes Available archiviert die alte Sitzung');
 
 // 'Unavailable' ist KEIN klares 'nicht angesteckt'. Anzeige unterscheidet das.
 $GLOBALS['T_VALUES'][$statusId]='Unavailable';
@@ -106,4 +114,4 @@ must($m->payload['chargerFaultFresh']===false && $m->payload['chargerFresh']===f
     'Veralteter RAW+Connector-Status darf keine aktuelle Stoerung vortaeuschen');
 must(count($GLOBALS['T_COMMANDS'])===0,'Ein Status-Szenario hat einen realen RequestAction-Befehl ausgeloest');
 
-echo "CHARGER STATUS: Faulted/Faultet, Fehlergrund, keine Freigabe, Sitzungs-Erhalt, Available, Unavailable, separate Statusaktualitaet, stale, 0 API-Befehle OK\n";
+echo "CHARGER STATUS: Faulted/Faultet, Fehlergrund, keine Freigabe, Sitzungs-Erhalt, Available-Entprellung, Unavailable, separate Statusaktualitaet, stale, 0 API-Befehle OK\n";

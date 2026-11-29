@@ -2,7 +2,7 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "Luna SmartCharge v1.2.10 - SEM-v1 Getter (read-only), DWD-Fallback, Ladeplanung in Simulation. Bestehende UI und Instanz bleiben erhalten."
+      "caption": "Luna SmartCharge v1.2.11 - Sitzungsfortsetzung bei Luna-Offline, SEM-v1 und DWD-Fallback."
     },
     {
       "type": "NumberSpinner",
@@ -277,6 +277,30 @@
           "type": "CheckBox",
           "name": "LiveControl",
           "caption": "LIVE-STEUERUNG ERLAUBEN (nur nach allen Tests)"
+        }
+      ]
+    },
+    {
+      "type": "ExpansionPanel",
+      "caption": "Ladesitzungen / Offline-Wiederverbindung",
+      "items": [
+        {
+          "type": "Label",
+          "caption": "Cloud-Ausfall beendet keine Ladung. Session-ID und Energiewert bleiben erhalten. Eine neue API-Messung ergaenzt die seitdem geladenen kWh; bei unklaren Zaehlern wird keine Energie geraten."
+        },
+        {
+          "type": "NumberSpinner",
+          "name": "SessionDisconnectConfirmS",
+          "caption": "Abstecken bestaetigen nach (Sekunden)",
+          "minimum": 60,
+          "maximum": 1800
+        },
+        {
+          "type": "NumberSpinner",
+          "name": "SessionMaxGapHours",
+          "caption": "Maximale automatische Offline-Luecke (Stunden)",
+          "minimum": 1,
+          "maximum": 72
         }
       ]
     }

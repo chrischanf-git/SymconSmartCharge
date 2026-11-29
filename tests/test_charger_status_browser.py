@@ -19,7 +19,7 @@ cases=[
     ('available',{'connectorStatus':'available','chargerFault':False,'chargerFresh':True,'connected':False,'wallboxW':0},'','Wallbox bereit','NICHT ANGESTECKT',False),
     ('unavailable',{'connectorStatus':'unavailable','chargerFault':False,'chargerFresh':True,'connected':False,'wallboxW':0},'','Wallbox nicht verfügbar','NICHT VERFÜGBAR',False),
     ('raw-stale-status-fresh',{'connectorStatus':'faulted','chargerFault':True,'chargerFaultFresh':True,'chargerFresh':False,'connected':False},'fault','Wallbox-Störung','STÖRUNG',True),
-    ('stale-fault',{'connectorStatus':'faulted','chargerFault':True,'chargerFresh':False,'connected':False},'','Wallboxstatus prüfen','STATUS UNBEKANNT',False),
+    ('stale-fault',{'connectorStatus':'faulted','chargerFault':True,'chargerFresh':False,'connected':False},'','Luna offline','LETZTER STAND',False),
 ]
 
 with sync_playwright() as p:
@@ -31,7 +31,7 @@ with sync_playwright() as p:
         page.set_content(html,wait_until='load')
         for name,delta,expected_class,text,tag,expect_alert in cases:
             data=copy.deepcopy(base)
-            data.update({'chargerFaultFresh':False})
+            data.update({'chargerFaultFresh':False,'chargerOffline':False})
             data.update(delta)
             page.evaluate('(next)=>window.handleMessage(next)',data)
             got_class=page.locator('#hero-card').get_attribute('data-charge-state')

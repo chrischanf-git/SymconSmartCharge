@@ -11,7 +11,7 @@ with sync_playwright() as p:
     page.on('pageerror',lambda exc:errors.append(str(exc)))
     page.set_content(html,wait_until='load')
     payload={'connected':False,'chargerFresh':True,'chargerFaultFresh':True,
-        'chargerFault':True,'connectorStatus':'faulted','targetCurrent':0,'wallboxW':0,
+        'chargerFault':True,'chargerOffline':False,'connectorStatus':'faulted','targetCurrent':0,'wallboxW':0,
         'now':1764410000,'sensorsFresh':False,'history':[],'estimate':{'valid':False},
         'learned':{'consumption':14.5,'efficiency':.92}}
     page.evaluate('(p)=>window.handleMessage(p)',payload)
@@ -21,7 +21,7 @@ with sync_playwright() as p:
     assert page.locator('#decision-title').inner_text()=='Wallbox-Störung'
     payload['chargerFresh']=False;payload['chargerFaultFresh']=False
     page.evaluate('(p)=>window.handleMessage(p)',payload)
-    assert page.locator('#connector').inner_text()=='Status prüfen'
+    assert page.locator('#connector').inner_text()=='Luna offline'
     assert not page.locator('#connector').evaluate('(el)=>el.classList.contains("fault")')
     assert not errors,errors
     print('DASHBOARD: Faulted-Status, Entscheidung, veralteter Status, keine JS-Fehler: OK')

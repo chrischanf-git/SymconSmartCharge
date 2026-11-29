@@ -10,6 +10,10 @@ final class LunaVehicleModel
             'version' => 1, 'mode' => 'smart', 'paused' => false, 'entryRequired' => false,
             'tripKm' => 85, 'departure' => 0, 'departureAuto' => true, 'departureTime' => '07:30', 'desiredSoc' => 80.0, 'reserveSoc' => 20.0,
             'active' => null, 'history' => [], 'connected' => false,
+            'sessionOfflineSince' => 0, 'sessionOfflineEnergyKwh' => 0.0, 'sessionSync' => 'ok',
+            'sessionLastGapFrom' => 0, 'sessionLastGapTo' => 0, 'sessionEnergyBeforeGapKwh' => 0.0,
+            'sessionLastRecoveredKwh' => 0.0, 'disconnectCandidateSince' => 0,
+            'disconnectCandidateRawTs' => 0, 'disconnectCandidatePolls' => 0, 'lastConnectedRawTs' => 0,
             'learned' => ['consumption' => 14.5, 'efficiency' => 0.91, 'drivingSamples' => 0, 'efficiencySamples' => 0],
             'targetCurrent' => 0, 'reason' => 'Noch keine Daten', 'lastCommandTs' => 0,
             'lastSwitchTs' => 0, 'lastCommandTarget' => null, 'lastCommandError' => '',
@@ -22,7 +26,8 @@ final class LunaVehicleModel
         return [
             'id' => date('Ymd-His', $ts) . '-' . bin2hex(random_bytes(3)),
             'plugTs' => $ts, 'unplugTs' => null, 'recovered' => $recovered,
-            'apiSessionId' => $apiSessionId,
+            'apiSessionId' => $apiSessionId, 'apiSessionIds' => $apiSessionId === '' ? [] : [$apiSessionId],
+            'meterUncertain' => false, 'meterReviewPending' => false,
             'meterLastKwh' => $meterKwh, 'meterLastTs' => $ts,
             'energyAcKwh' => 0.0, 'energySource' => 'api', 'meterOriginalAcKwh' => null, 'meterValid' => $meterKwh !== null,
             'meterIssue' => $meterKwh === null ? 'Keine gueltige Energiemessung' : '',
@@ -33,46 +38,74 @@ final class LunaVehicleModel
         ];
     }
 
-    /** Delta-Zaehler, laesst bei zweifelhaften Reset-/Sprungwerten die Schätzung aus. */
+    /**
+     * Only verified deltas are counted. The last trusted reference is retained
+     * across network gaps or implausible cloud readings; no time-based invention.
+     * A changed API transaction may reset a per-session counter. If the API
+     * exposes a lifetime counter, the non-decreasing delta is used instead.
+     */
     public static function updateMeter(array &$session, ?float $reading, string $apiId, int $now, float $maxAcKw): void
     {
-        if ($reading === null || !is_finite($reading) || $reading < 0) {
-            return;
-        }
-        $prev = $session['meterLastKwh'];
+        if ($reading === null || !is_finite($reading) || $reading < 0) return;
         $oldId = (string)($session['apiSessionId'] ?? '');
+        $apiId = trim($apiId);
         $changedId = $oldId !== '' && $apiId !== '' && $oldId !== $apiId;
-        $prevTs = (int)($session['meterLastTs'] ?? $now);
-        $session['apiSessionId'] = $apiId !== '' ? $apiId : $oldId;
-        $session['meterLastKwh'] = $reading;
-        if ($prev === null || abs($reading - (float)$prev) > 0.00001) {
-            $session['meterLastTs'] = $now;
+        if ($apiId !== '') {
+            $session['apiSessionId'] = $apiId;
+            if (!isset($session['apiSessionIds']) || !is_array($session['apiSessionIds'])) {
+                $session['apiSessionIds'] = $oldId === '' ? [] : [$oldId];
+            }
+            if (!in_array($apiId, $session['apiSessionIds'], true)) {
+                $session['apiSessionIds'][] = $apiId;
+                $session['apiSessionIds'] = array_slice($session['apiSessionIds'], -20);
+            }
         }
+        $prev = $session['meterLastKwh'] ?? null;
+        $prevTs = (int)($session['meterLastTs'] ?? $now);
         if ($prev === null) {
-            $session['meterValid'] = false; // ueberlappungsfreie Referenz nicht gegeben
-            $session['meterIssue'] = 'Zaehlerreferenz erst spaeter vorhanden';
+            $session['meterLastKwh'] = $reading;
+            $session['meterLastTs'] = $now;
+            $session['meterValid'] = false;
+            $session['meterUncertain'] = true;
+            $session['meterIssue'] = 'Erste Zaehlerreferenz erst waehrend der Ladung vorhanden';
             return;
         }
         $delta = $reading - (float)$prev;
+        $elapsed = max(1, $now - $prevTs);
+        // 40% tolerance for delayed cloud uploads, but never unlimited jumps.
+        $limit = max(0.5, $maxAcKw * $elapsed / 3600.0 * 1.4 + 0.2);
         if ($delta < -0.001) {
             if ($changedId) {
-                // Neuer OCPP-Sessionzaehler beginnt bei 0. Bei unbekanntem Reset ohne Session-ID: ungueltig.
+                // New API transaction with its own kWh counter starting at zero.
                 $delta = $reading;
             } else {
+                // Unknown reset within same transaction: preserve the collected
+                // amount, rebase for future increments, and mark history incomplete.
+                $session['meterLastKwh'] = $reading;
+                $session['meterLastTs'] = $now;
                 $session['meterValid'] = false;
-                $session['meterIssue'] = 'Ungeklaerter Ruecksprung des Energiezaehlers';
+                $session['meterUncertain'] = true;
+                $session['meterIssue'] = 'Zaehlerreset ohne neue Session-ID; Energie unvollstaendig';
                 return;
             }
         }
-        $elapsed = max(1, $now - $prevTs);
-        $limit = max(0.5, $maxAcKw * $elapsed / 3600.0 * 1.4 + 0.2);
-        if ($delta > $limit) {
+        if ($delta > $limit || $delta > 150.0) {
+            // Do NOT advance the trusted baseline. A later valid API snapshot
+            // may include the entire gap and can then be reconciled exactly.
             $session['meterValid'] = false;
-            $session['meterIssue'] = 'Unplausibler Energiezaehler-Sprung';
+            $session['meterReviewPending'] = true;
+            $session['meterIssue'] = 'Unplausibler Zaehler-Sprung; pruefe naechsten Cloudwert';
             return;
         }
-        if (($session['meterValid'] ?? false) && $delta > 0) {
+        if ($delta > 0.00001) {
             $session['energyAcKwh'] = round((float)$session['energyAcKwh'] + $delta, 4);
+        }
+        $session['meterLastKwh'] = $reading;
+        if (abs($reading - (float)$prev) > 0.00001) $session['meterLastTs'] = $now;
+        $session['meterReviewPending'] = false;
+        if (empty($session['meterUncertain'])) {
+            $session['meterValid'] = true;
+            $session['meterIssue'] = $changedId ? 'Neue API-Session: Zaehlerwechsel plausibilisiert; Zaehlerart pruefen' : '';
         }
     }
 

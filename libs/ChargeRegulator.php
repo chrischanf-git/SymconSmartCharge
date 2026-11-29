@@ -53,7 +53,10 @@ final class LunaChargeRegulator
             $reason = 'Luna meldet Stoerung (' . (string)($d['connectorStatus'] ?? 'Faulted') . '): keine Ladefreigabe';
             $desired = 0;
         } elseif (!$connected) {
-            $reason = 'Kein Fahrzeug angeschlossen'; $desired = 0;
+            $reason = !empty($d['chargerOffline']) ? 'Luna offline / Statusdaten veraltet: keine neue Freigabe'
+                : (!empty($state['active']) ? 'Anschlussstatus wird bestaetigt; Sitzung bleibt erhalten'
+                : 'Kein Fahrzeug angeschlossen');
+            $desired = 0;
         } elseif ($pause) {
             $reason = 'Manuell pausiert'; $desired = 0;
         } elseif ($ready) {

@@ -1,4 +1,17 @@
-# Luna SmartCharge für IP-Symcon – v1.2.10 (Build 16)
+# Luna SmartCharge für IP-Symcon – v1.2.11 (Build 17)
+
+**Neu in v1.2.11:** Stabile Ladesitzungen über Luna-Cloud-Ausfälle, Zuordnung von Cloud-Session-IDs, Nachtragen plausibler Energiezähler-Differenzen, vorsichtige Absteck-Erkennung (180 Sekunden und zwei neue RAW-Polls) sowie sichtbare Offline- und Abgleichanzeigen. Der bisherige Ladestand und die Fahrt-/SoC-Angaben bleiben erhalten. Details und Grenzen: `docs/RELEASE_1_2_11.md`.
+
+**Das ist ein vollständiges Paket** (kein partieller Hotfix). Für v1.2.11 sind auch `libs/SessionTracker.php`, `libs/VehicleModel.php` und `libs/ChargeRegulator.php` in der passenden Version enthalten. Im GitHub-Repository **alle Dateien ersetzen**, nicht nur `SmartCharge/module.php`.
+
+- Bestehende Instanz **14264** beibehalten; normales Modulupdate erhält das gespeicherte `State`-Attribut, bestehende Fahrzeugdaten und den lokalen Design-Speicher.
+- Die Energiemanager-/DWD-Schnittstelle, die getrennte Smartphone-/Dashboard-UI, Light/Dark und die Glow-Effekte bleiben erhalten.
+- Simulationsbetrieb bleibt aktiv, solange er vorher aktiv war. **Keine automatische Freigabe echter Ladebefehle** und **keine neuen Cloud-GETs**.
+- Ein echter Charge-Amps-API-Sitzungsbericht wird noch nicht abgefragt; `totalConsumptionKwh`-Bedeutung muss am Gerät geprüft werden.
+
+---
+
+# Basis und bisherige Funktionen: v1.2.10 (Build 16)
 
 **Neu in v1.2.10:** Die Charge-Amps-Meldung `Faulted` (inklusive `Faultet`) wird in Smartphone-Kachel und Dashboard als **Wallbox-Störung** statt als „nicht angesteckt“ angezeigt. Die Fahrzeugkarte erhält einen deutlicheren, statischen Lade-Glow (Grün/Gelb/Blau) und bei Störung einen roten Warn-Glow. Bei Störung wird keine Ladefreigabe erzeugt; eine begonnene Ladesitzung wird nicht durch den Fehler allein geschlossen. Details: `docs/RELEASE_1_2_10.md`.
 
@@ -14,7 +27,7 @@
 4. Falls auf GitHub aus früheren Uploads der Ordner `previews/` **direkt im Repository-Hauptverzeichnis** liegt, diesen separat löschen oder nach `docs/previews/` verschieben. Andernfalls betrachtet Symcon ihn als fehlerhaftes Modul. Im ZIP liegt er bereits ausschließlich unter `docs/previews/`.
 5. GitHub **Commit changes** ausführen. Im Symcon-Modulmanager auf **Aktualisierung prüfen / Update** gehen. Auf den korrekten Branch achten.
 6. IP-Symcon-Management-Konsole neu öffnen; Instanz **14264** öffnen und **Übernehmen** klicken, gegebenenfalls `IPS_ApplyChanges(14264)` ausführen. Smartphone-Kachel/Browser neu laden. Bestehende Instanz/Variablen **nicht neu anlegen**.
-7. In `library.json` / Modulmanager muss **v1.2.10, Build 16** erscheinen; im Formular **v1.2.10**; unter **Details** der Smartphone-Kachel **UI v1.2.10**. Die Kachel darf keine Meldung `learningEvidence()` / `require_once` erzeugen.
+7. In `library.json` / Modulmanager muss **v1.2.11, Build 17** erscheinen; im Formular **v1.2.11**; unter **Details** der Smartphone-Kachel **UI v1.2.11**. Die Kachel darf keine Meldung `learningEvidence()` / `require_once` erzeugen.
 8. **LiveControl und technische Freigabeschalter nur nach vollständiger Prüfung bewusst aktivieren (für die Inbetriebnahme weiterhin AUS empfohlen).** Die SEM-Integration ist vorbereitet; bis zur tatsächlichen Implementierung von `SEM_GetForecast()` ist die DWD-Prognose der funktionierende Rückfallweg.
 
 ## Aufbau des Repositories
@@ -33,6 +46,7 @@ Dashboard/
   module.html
 libs/
   VehicleModel.php               # inkl. learningEvidence() – Hotfix
+  SessionTracker.php             # stabile Sitzungsfortsetzung/Cloud-Abgleich
   ChargePlanner.php
   ChargeRegulator.php
   UiTheme.php
@@ -74,13 +88,16 @@ php tests/test_sem_integration.php
 php tests/test_sem_missing_getter.php
 php tests/test_v121.php
 php tests/test_charger_fault_status.php
+php tests/test_session_recovery.php
+php tests/test_session_module.php
+python3 tests/test_session_offline_browser.py
 python3 tests/test_charger_status_browser.py
 python3 tests/test_dashboard_fault_browser.py
 ```
 
 Die Tests simulieren Symcon und die SEM-Daten und **ersetzen keine Live-Prüfung an der echten Wallbox**. Es werden im PHP-Testlauf keine Wallbox-Befehle über die echte Charge-Amps-API ausgelöst.
 
-Weitere Details: `docs/RELEASE_1_2_10.md`, `docs/RELEASE_1_2_8.md`, `docs/SEM_V1_Integration.md`, `docs/TECHNIK_KI.md`, `docs/README_Historie_bis_v1_2_7.md`.
+Weitere Details: `docs/RELEASE_1_2_11.md`, `docs/RELEASE_1_2_10.md`, `docs/RELEASE_1_2_8.md`, `docs/SEM_V1_Integration.md`, `docs/TECHNIK_KI.md`, `docs/README_Historie_bis_v1_2_7.md`.
 
 ## Seit v1.2.9: globales und gerätespezifisches Design
 
