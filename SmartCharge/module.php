@@ -7,7 +7,12 @@ declare(strict_types=1);
 require_once __DIR__ . '/../libs/VehicleModel.php';
 require_once __DIR__ . '/../libs/ChargePlanner.php';
 require_once __DIR__ . '/../libs/EnergyManagerForecast.php';
-require_once __DIR__ . '/../libs/SemForecastV1.php';
+// Ein unvollstaendiges GitHub-Update darf das gesamte Modul nicht blockieren.
+// Ohne SEM-Parser bleibt die DWD-/Legacy-Prognose nutzbar (keine SEM-Freigabe).
+$semForecastParser = __DIR__ . '/../libs/SemForecastV1.php';
+if (is_file($semForecastParser)) {
+    require_once $semForecastParser;
+}
 require_once __DIR__ . '/../libs/ChargingPlan.php';
 require_once __DIR__ . '/../libs/ChargeRegulator.php';
 require_once __DIR__ . '/../libs/UiTheme.php';
@@ -459,6 +464,8 @@ class LunaSmartCharge extends IPSModule
             $result['status'] = 'SEM-v1: Verbraucherkennung fehlt';
         } elseif (!IPS_InstanceExists($instance)) {
             $result['status'] = 'SEM-v1: Energiemanager-Instanz nicht gefunden';
+        } elseif (!class_exists('LunaSemForecastV1', false)) {
+            $result['status'] = 'SEM-v1: Parser fehlt! libs/SemForecastV1.php im GitHub-Repository nachladen';
         } elseif (!function_exists('SEM_GetForecast')) {
             $result['status'] = 'SEM-v1: SEM_GetForecast im Energiemanager noch nicht implementiert';
         } else {
@@ -494,6 +501,10 @@ class LunaSmartCharge extends IPSModule
             'availableKwh' => null, 'coverage' => 0.0, 'ageS' => null,
             'forecastId' => null, 'consumerId' => $consumer, 'validUntil' => null,
         ];
+        if (!class_exists('LunaSemForecastV1', false)) {
+            $manager['status'] = 'SEM-v1: Parserdatei fehlt; DWD-Fallback bleibt verfuegbar';
+            return $manager;
+        }
         $cached = json_decode($this->ReadAttributeString('SEMForecastCache'), true);
         if (!is_array($cached) || ($cached['boundInstanceId'] ?? 0) !== $instance
             || ($cached['boundConsumerId'] ?? '') !== $consumer) return $manager;

@@ -2,7 +2,7 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "Luna SmartCharge v1.2.6 - SEM-v1 Getter (read-only), DWD-Fallback, Ladeplanung in Simulation. Bestehende UI und Instanz bleiben erhalten."
+      "caption": "Luna SmartCharge v1.2.7 - SEM-v1 Getter (read-only), DWD-Fallback, Ladeplanung in Simulation. Bestehende UI und Instanz bleiben erhalten."
     },
     {
       "type": "NumberSpinner",
