@@ -1,8 +1,10 @@
-# Luna SmartCharge für IP-Symcon – v1.2.8 (Build 14)
+# Luna SmartCharge für IP-Symcon – v1.2.10 (Build 16)
+
+**Neu in v1.2.10:** Die Charge-Amps-Meldung `Faulted` (inklusive `Faultet`) wird in Smartphone-Kachel und Dashboard als **Wallbox-Störung** statt als „nicht angesteckt“ angezeigt. Die Fahrzeugkarte erhält einen deutlicheren, statischen Lade-Glow (Grün/Gelb/Blau) und bei Störung einen roten Warn-Glow. Bei Störung wird keine Ladefreigabe erzeugt; eine begonnene Ladesitzung wird nicht durch den Fehler allein geschlossen. Details: `docs/RELEASE_1_2_10.md`.
 
 **Komplettpaket, Stand 29.11.2026.** Dieses Paket konsolidiert die bisherige v1.2.7 und **alle nachträglichen Reparaturen** in einem einzigen GitHub-tauglichen Repository-Stand. Es enthält beide Module, sämtliche PHP-Bibliotheken, das aktuelle Smartphone-HTML, das separate Dashboard, Bildmaterial, Dokumentation und Tests.
 
-**Diese Version bringt keine neue Lade- oder Steuerlogik.** Sie korrigiert die verteilte/uneinheitliche Auslieferung der bisherigen Dateien und aktualisiert die Versionsanzeigen (v1.2.8 / Build 14). Die bestehenden Instanzen, gespeicherten Daten und Einstellungen bleiben beim normalen Modulupdate erhalten.
+**Seit v1.2.9** ist die gerätespezifische Designverwaltung in der Smartphone-Kachel enthalten. **v1.2.10** ergänzt ausschließlich die Auswertung des Wallbox-Fehlerstatus und den Glow; Ladestrategie und Live-Freigaben bleiben unverändert. Alle zuvor zusammengeführten Bibliotheken aus v1.2.9 bleiben vollständig enthalten; die Versionsanzeigen sind auf v1.2.10 / Build 16 aktualisiert. Die bestehenden Instanzen, gespeicherten Daten und Einstellungen bleiben beim normalen Modulupdate erhalten.
 
 ## Installationshinweise für die bestehende Installation
 
@@ -12,8 +14,8 @@
 4. Falls auf GitHub aus früheren Uploads der Ordner `previews/` **direkt im Repository-Hauptverzeichnis** liegt, diesen separat löschen oder nach `docs/previews/` verschieben. Andernfalls betrachtet Symcon ihn als fehlerhaftes Modul. Im ZIP liegt er bereits ausschließlich unter `docs/previews/`.
 5. GitHub **Commit changes** ausführen. Im Symcon-Modulmanager auf **Aktualisierung prüfen / Update** gehen. Auf den korrekten Branch achten.
 6. IP-Symcon-Management-Konsole neu öffnen; Instanz **14264** öffnen und **Übernehmen** klicken, gegebenenfalls `IPS_ApplyChanges(14264)` ausführen. Smartphone-Kachel/Browser neu laden. Bestehende Instanz/Variablen **nicht neu anlegen**.
-7. In `library.json` / Modulmanager muss **v1.2.8, Build 14** erscheinen; im Formular **v1.2.8**; unter **Details** der Smartphone-Kachel **UI v1.2.8**. Die Kachel darf keine Meldung `learningEvidence()` / `require_once` erzeugen.
-8. **LiveControl AUS** und weitere technischen Freigabeschalter weiterhin AUS lassen. Die SEM-Integration ist vorbereitet; bis zur tatsächlichen Implementierung von `SEM_GetForecast()` ist die DWD-Prognose der funktionierende Rückfallweg.
+7. In `library.json` / Modulmanager muss **v1.2.10, Build 16** erscheinen; im Formular **v1.2.10**; unter **Details** der Smartphone-Kachel **UI v1.2.10**. Die Kachel darf keine Meldung `learningEvidence()` / `require_once` erzeugen.
+8. **LiveControl und technische Freigabeschalter nur nach vollständiger Prüfung bewusst aktivieren (für die Inbetriebnahme weiterhin AUS empfohlen).** Die SEM-Integration ist vorbereitet; bis zur tatsächlichen Implementierung von `SEM_GetForecast()` ist die DWD-Prognose der funktionierende Rückfallweg.
 
 ## Aufbau des Repositories
 
@@ -71,8 +73,20 @@ php tests/test_sem_forecast_v1.php
 php tests/test_sem_integration.php
 php tests/test_sem_missing_getter.php
 php tests/test_v121.php
+php tests/test_charger_fault_status.php
+python3 tests/test_charger_status_browser.py
+python3 tests/test_dashboard_fault_browser.py
 ```
 
 Die Tests simulieren Symcon und die SEM-Daten und **ersetzen keine Live-Prüfung an der echten Wallbox**. Es werden im PHP-Testlauf keine Wallbox-Befehle über die echte Charge-Amps-API ausgelöst.
 
-Weitere Details: `docs/RELEASE_1_2_8.md`, `docs/SEM_V1_Integration.md`, `docs/TECHNIK_KI.md`, `docs/README_Historie_bis_v1_2_7.md`.
+Weitere Details: `docs/RELEASE_1_2_10.md`, `docs/RELEASE_1_2_8.md`, `docs/SEM_V1_Integration.md`, `docs/TECHNIK_KI.md`, `docs/README_Historie_bis_v1_2_7.md`.
+
+## Seit v1.2.9: globales und gerätespezifisches Design
+
+- Unter **Details → Einstellungen & Design** zwischen **Standarddesign** und **Dieses Gerät** wählen. Das Standarddesign stammt aus der Instanzkonfiguration (gilt für alle ohne eigene Anpassung).
+- Bei **Dieses Gerät** können Light/Dark, Kachel-, Hintergrund-, Karten-, Akzent-, Text- und Rahmenfarben sowie Rundungen, Abstände und Fahrzeugfoto sofort als Vorschau geändert und **mit „Design auf diesem Gerät speichern“** lokal gespeichert werden.
+- **„Standarddesign wiederherstellen“** entfernt das lokale Design und verwendet wieder die Symcon-Instanzkonfiguration. Es gibt **keine** neuen Netzwerkaufrufe oder Wallbox-Steuerbefehle durch die Designverwaltung.
+- Die Speicherung erfolgt in `localStorage` der **jeweiligen Browser-/App-Umgebung**, verschlüsselt ist sie nicht. Darin liegen nur Darstellungseinstellungen und eventuell das kleine lokal ausgewählte Foto, **keine** Zugangsdaten und **keine** Fahrzeug-Ladehistorie. Der Schlüssel enthält die Symcon-Instanz-ID.
+- **Wichtig:** Je nach Symcon-App bzw. iframe-Sandbox kann `localStorage` gesperrt oder beim Beenden gelöscht werden. Dann wird ein Hinweis angezeigt und die Vorschau kann weiterhin verwendet werden, aber nicht dauerhaft gespeichert. Zwei Browserprofile auf demselben physischen Gerät können unterschiedliche Designs haben; Browserdaten löschen entfernt die lokale Anpassung.
+- Das **separate Dashboard** wird bewusst nicht verändert; seine Gestaltung bleibt über die Dashboard-Instanzkonfiguration steuerbar.

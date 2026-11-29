@@ -47,7 +47,12 @@ final class LunaChargeRegulator
             $mustStart = $physicalHours + $bufferHours;
             $urgent = ($hoursLeft <= $mustStart);
         }
-        if (!$connected) {
+        if (!empty($d['chargerFaultFresh'])) {
+            // Die Wallbox selbst meldet einen Fehler. Weder Ladefreigabe noch
+            // normale 'nicht angesteckt'-Anzeige vortaeuschen.
+            $reason = 'Luna meldet Stoerung (' . (string)($d['connectorStatus'] ?? 'Faulted') . '): keine Ladefreigabe';
+            $desired = 0;
+        } elseif (!$connected) {
             $reason = 'Kein Fahrzeug angeschlossen'; $desired = 0;
         } elseif ($pause) {
             $reason = 'Manuell pausiert'; $desired = 0;

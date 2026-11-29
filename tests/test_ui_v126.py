@@ -11,7 +11,7 @@ with sync_playwright() as w:
     page.on('pageerror',lambda e: errs.append(str(e)))
     page.set_content(html,wait_until='load')
     assert page.locator('#hero-card').is_visible()
-    assert '1.2.6' in page.content()
+    assert '1.2.10' in page.content()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), f'horizontal overflow at {width}'
     page.locator('[data-tab="charges"]').click()
     assert page.locator('.model-trigger').is_visible()
@@ -24,4 +24,4 @@ with sync_playwright() as w:
       page.screenshot(path=str(root / 'docs/previews/SmartCharge_v1_2_6_Lernmodell.png'),full_page=False)
     page.close()
   browser.close()
-print('UI v1.2.6: 320/390/430 px, Lernmodell-Belege, keine JS-Fehler, kein Horizontal-Overflow: OK')
+print('UI v1.2.10: 320/390/430 px, Lernmodell-Belege, keine JS-Fehler, kein Horizontal-Overflow: OK')

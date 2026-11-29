@@ -118,8 +118,19 @@ class LunaSmartCharge extends IPSModule
         $photoUri = LunaUiTheme::photoUri($theme, __DIR__ . '/../imgs/renault-twingo-2026.webp');
         $data = $this->buildPayload($this->state(), time());
         $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE);
-        return str_replace(['__LUNA_PHOTO__', '__LUNA_INITIAL__', '__LUNA_DEMO__', '__LUNA_THEME_CSS__', '__LUNA_IMAGE_VISIBILITY__', '__LUNA_UI_MODE__'],
-            [$photoUri, $json ?: '{}', 'false', LunaUiTheme::css($theme), !empty($theme['UiShowPhoto']) ? '' : '.hero-image{display:none!important}', (($theme['UiMode'] ?? 'dark') === 'light' ? 'light' : 'dark')], $html);
+        // Die Instanzkonfiguration ist der globale Standard. Pro Browser kann die UI
+        // eine rein lokale Gestaltung unter einem instanzspezifischen Schluessel merken.
+        // Keine Server-Aktion, kein Einfluss auf die Laderegelung.
+        $themeJson = json_encode($theme, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP |
+            JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE);
+        return str_replace(
+            ['__LUNA_PHOTO__', '__LUNA_INITIAL__', '__LUNA_DEMO__', '__LUNA_THEME_CSS__',
+             '__LUNA_IMAGE_VISIBILITY__', '__LUNA_UI_MODE__', '__LUNA_GLOBAL_THEME__', '__LUNA_INSTANCE_ID__'],
+            [$photoUri, $json ?: '{}', 'false', LunaUiTheme::css($theme),
+             !empty($theme['UiShowPhoto']) ? '' : '.hero-image{display:none}',
+             (($theme['UiMode'] ?? 'dark') === 'light' ? 'light' : 'dark'), $themeJson ?: '{}', (string)$this->InstanceID],
+            $html
+        );
     }
 
     /** Read-only JSON bridge for the separately installed Dashboard instance. */
@@ -224,7 +235,11 @@ class LunaSmartCharge extends IPSModule
             $conn = (bool)$d['connected'];
             $wasConn = (bool)($state['connected'] ?? false);
             // Keine falschen Stecksitzungen bei veraltetem Cloudstatus.
-            if ($d['chargerFresh']) {
+            // Ein Faulted-/Fehlerstatus sagt NICHT zuverlaessig aus, ob der
+            // Stecker entfernt wurde. Bestehende Ladesitzung erst bei einer
+            // folgenden eindeutigen Statusmeldung beenden oder fortsetzen.
+            // Die Reglereingabe bleibt bei Faulted trotzdem 'connected=false'.
+            if ($d['chargerFresh'] && !$d['chargerFault']) {
                 if ($conn && !$wasConn) {
                     $state['active'] = LunaVehicleModel::newSession($now, $d['meterKwh'], $d['apiSessionId'], true);
                     $state['entryRequired'] = true;
@@ -404,7 +419,12 @@ class LunaSmartCharge extends IPSModule
         $rawAge = $idRaw > 0 ? $now - (int)(IPS_GetVariable($idRaw)['VariableUpdated'] ?? 0) : PHP_INT_MAX;
         $statusID = $this->id('CA_LUNA_CONNECTOR_STATUS');
         $status = $statusID ? strtolower(trim((string)GetValue($statusID))) : '';
-        $connected = in_array($status, ['preparing', 'charging', 'suspendedev', 'suspendedevse', 'finishing'], true);
+        $statusAge = $statusID ? $now - (int)(IPS_GetVariable($statusID)['VariableUpdated'] ?? 0) : PHP_INT_MAX;
+        // Charge Amps / OCPP: Faulted wird bei einem Stecker-/Wallboxproblem
+        // als eigener Fehlerzustand gemeldet. Varianten in alten Skripten
+        // (z. B. 'Faultet') mit abfangen, ohne beliebige Statusnamen zu raten.
+        $fault = preg_match('/^(?:faulted|faultet|fault|error|fehler|stoerung|störung)(?:$|[\s:;()\-\/])/ui', $status) === 1;
+        $connected = !$fault && in_array($status, ['preparing', 'charging', 'suspendedev', 'suspendedevse', 'finishing'], true);
         $apiId = $this->id('CA_LUNA_SESSION_ID');
         $meterID = $this->id('CA_LUNA_TOTAL_KWH');
         $powerID = $this->id('CA_LUNA_POWER_KW');
@@ -420,8 +440,13 @@ class LunaSmartCharge extends IPSModule
         [$house, $fhouse] = $this->sensor($this->ReadPropertyInteger('HousePowerID'), $now, $age);
         [$heat, $fheat] = $this->sensor($this->ReadPropertyInteger('HeatPumpPowerID'), $now, $age);
         $chargerFresh = $rawAge >= 0 && $rawAge <= $age && $status !== '';
+        // Zur Anzeige einer aktuellen Stoerung reicht auch eine frisch
+        // aktualisierte Connector-Statusvariable. Ein veraltetes RAW bleibt
+        // dabei fuer Ladebefehle/Leistungsregelung weiterhin UNGUELTIG.
+        $faultFresh = $fault && ($chargerFresh || ($statusAge >= 0 && $statusAge <= $age));
         return [
-            'connected' => $connected, 'chargerFresh' => $chargerFresh,
+            'connected' => $connected, 'chargerFresh' => $chargerFresh, 'chargerFault' => $fault,
+            'chargerFaultFresh' => $faultFresh,
             'chargerAge' => $rawAge === PHP_INT_MAX ? null : $rawAge,
             'connectorStatus' => $status, 'apiSessionId' => $apiId ? (string)GetValue($apiId) : '',
             'meterKwh' => $meter, 'wallboxW' => $wallboxW,
@@ -738,6 +763,7 @@ class LunaSmartCharge extends IPSModule
         return [
             'now' => $now, 'isDemo' => false, 'isLive' => $this->mayLive(),
             'connected' => $d['connected'], 'chargerFresh' => $d['chargerFresh'],
+            'chargerFault' => $d['chargerFault'], 'chargerFaultFresh' => $d['chargerFaultFresh'],
             'sensorsFresh' => $d['sensorsFresh'], 'chargerAge' => $d['chargerAge'],
             'connectorStatus' => $d['connectorStatus'], 'chargerEnabled' => $d['chargerEnable'],
             'mode' => $state['mode'], 'paused' => $state['paused'], 'entryRequired' => $state['entryRequired'],

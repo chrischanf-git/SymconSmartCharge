@@ -165,3 +165,37 @@ sowie tatsaechliche Modulordner (hier `SmartCharge`).
 - Migration of old serialized State: terms up to 48 h are classified as automatic; later date manual; the prior local clock is extracted. User can change classification in the next-departure dialog.
 - Separate offline HTML prototype: `docs/previews/SmartCharge_Smartphone_v121.html` uses its own state and localStorage and is not yet identical to the installed controller tile. Both designs remain separate from the read-only Dashboard.
 - No change to Charge Amps API access, cloud queries or live-safety flags.
+
+## Smartphone-Design pro Browserprofil (v1.2.9)
+
+Die PHP-Instanzkonfiguration (`UiMode`, `UiTileColor`, `UiBgColor`, `UiSurfaceColor`,
+`UiAccentColor`, `UiTextColor`, `UiMutedColor`, `UiBorderColor`, Radius, Rand,
+Abstand und Bild) ist der **globale Standard**. `GetVisualizationTile()` injiziert
+`__LUNA_GLOBAL_THEME__` (serverseitige JSON-Konfiguration) und
+`__LUNA_INSTANCE_ID__` (numerische Instanz-ID) in `SmartCharge/module.html`.
+
+Im HTML-Menü `Details > Einstellungen & Design` lässt sich `Dieses Gerät`
+aktivieren. Der Client schreibt ausschließlich Darstellungseinstellungen in
+`localStorage` unter dem Schlüssel
+`LunaSmartCharge:deviceDesign:v1:instance:<INSTANZ-ID>`. Das sind **keine**
+Symcon-Instanzattribute, es entstehen weder `requestAction()`-Befehle noch
+zusätzliche Timer/Netzabfragen. Die Bildauswahl bleibt lokal (nur JPG, PNG, WebP;
+vor dem Speichern per Canvas auf max. 900 x 550 px verkleinert, max. 230 kB
+Daten-URL). Bei nicht verfügbarem Browser-Speicher arbeitet das Formular als
+**reine Vorschau**, zeigt eine Warnung und deaktiviert Speichern.
+
+Ein Browserprofil/Origin hält ein eigenes Design; zwei Geräte verwenden
+somit dieselbe Modulinstanz und alle identischen Ladedaten, jedoch optional
+unterschiedliche Designfarben. Ein Reset löscht nur den lokalen Schlüssel;
+die globale Symcon-Einstellung bleibt erhalten. Das getrennte Dashboard
+ist davon unabhängig und behält seine Instanz-Designoptionen.
+
+Die Symcon-HTML-Sandbox kann je nach Client `localStorage` deaktivieren,
+bei App-Neustarts zurücksetzen oder ein Browser-/Profil-spezifisches Storage
+verwenden. Für garantierte gerätebezogene Persistenz ist in der Zukunft
+optional eine serverseitige Geräte-ID-Schnittstelle zu entwickeln; v1.2.9
+verwendet bewusst keine solche Speicherung.
+
+Tests: `php tests/test_package_integrity.php` und
+`python tests/test_device_design_browser.py` (Playwright/Chromium in der
+Testumgebung; Browser-Storage-Shim, da lokale Navigation dort gesperrt ist).

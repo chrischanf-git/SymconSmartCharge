@@ -17,21 +17,27 @@
     .page{padding:0 16px 20px;display:none;animation:fade .15s ease}.page.active{display:block}@keyframes fade{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:none}}
     .top-status{display:flex;align-items:center;gap:8px;min-height:38px;padding:9px 12px;margin-bottom:12px;border:1px solid var(--stroke);border-radius:12px;background:var(--panel-soft);font-size:12px;font-weight:650}
     .status-dot{height:7px;width:7px;border-radius:99px;background:var(--accent);flex:none}.status-dot.muted{background:var(--muted)}
-    .status-meta{font-weight:450;color:var(--muted)}.top-status .clock{margin-left:auto;color:var(--muted);font-weight:500;font-size:11px;white-space:nowrap}
+    .status-meta{font-weight:450;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top-status .clock{margin-left:auto;color:var(--muted);font-weight:500;font-size:11px;white-space:nowrap;flex:none}
     .card{background:var(--panel);border:1px solid var(--stroke);border-radius:var(--radius);overflow:hidden;margin-bottom:var(--gap)}
     .card-pad{padding:12px 14px}
-    /* Ruhiger Glow ausschliesslich an der ersten Fahrzeugkarte; keine Daueranimation. */
-    .hero-card{border-color:var(--stroke);position:relative;--charge-halo:transparent;--charge-edge:var(--stroke);--charge-color:var(--accent);transition:border-color .22s ease,box-shadow .22s ease}
-    .hero-card[data-charge-state="charging"]{--charge-color:#3ed9a3;--charge-edge:rgba(62,217,163,.42);--charge-halo:rgba(62,217,163,.19)}
-    .hero-card[data-charge-state="paused"]{--charge-color:#f1c65b;--charge-edge:rgba(241,198,91,.44);--charge-halo:rgba(241,198,91,.17)}
-    .hero-card[data-charge-state="finished"]{--charge-color:#79b5ff;--charge-edge:rgba(121,181,255,.44);--charge-halo:rgba(121,181,255,.18)}
-    .hero-card[data-charge-state="charging"],.hero-card[data-charge-state="paused"],.hero-card[data-charge-state="finished"]{border-color:var(--charge-edge);box-shadow:0 0 0 1px var(--charge-edge),0 0 17px 2px var(--charge-halo)}
+    /* Etwas deutlicherer, STATISCHER Glow nur an der ersten Fahrzeugkarte. */
+    .hero-card{border-color:var(--stroke);position:relative;--charge-halo:transparent;--charge-bloom:transparent;--charge-edge:var(--stroke);--charge-color:var(--accent);transition:border-color .22s ease,box-shadow .22s ease}
+    .hero-card[data-charge-state="charging"]{--charge-color:#3ed9a3;--charge-edge:rgba(62,217,163,.74);--charge-halo:rgba(62,217,163,.34);--charge-bloom:rgba(62,217,163,.18)}
+    .hero-card[data-charge-state="paused"]{--charge-color:#f1c65b;--charge-edge:rgba(241,198,91,.72);--charge-halo:rgba(241,198,91,.33);--charge-bloom:rgba(241,198,91,.16)}
+    .hero-card[data-charge-state="finished"]{--charge-color:#79b5ff;--charge-edge:rgba(121,181,255,.73);--charge-halo:rgba(121,181,255,.34);--charge-bloom:rgba(121,181,255,.17)}
+    .hero-card[data-charge-state="fault"]{--charge-color:#ff857e;--charge-edge:rgba(255,111,105,.85);--charge-halo:rgba(255,111,105,.36);--charge-bloom:rgba(255,111,105,.19)}
+    .hero-card[data-charge-state="charging"],.hero-card[data-charge-state="paused"],.hero-card[data-charge-state="finished"],.hero-card[data-charge-state="fault"]{border-color:var(--charge-edge);box-shadow:0 0 0 1px var(--charge-edge),0 0 20px 3px var(--charge-halo),0 0 34px 6px var(--charge-bloom)}
     .hero-card[data-charge-state] .hero-state,.hero-card[data-charge-state] .hero-state .status-dot{color:var(--charge-color)}
     .hero-card[data-charge-state] .hero-state .status-dot{background:var(--charge-color)}
     .top-status[data-charge-state="charging"] .status-dot{background:#3ed9a3}
     .top-status[data-charge-state="paused"] .status-dot{background:#f1c65b}
     .top-status[data-charge-state="finished"] .status-dot{background:#79b5ff}
+    .top-status[data-charge-state="fault"]{border-color:rgba(255,111,105,.62);background:rgba(255,111,105,.10)}
+    .top-status[data-charge-state="fault"] .status-dot{background:#ff857e}
     .top-status[data-charge-state="ready"] .status-dot{background:var(--muted)}
+    .charger-alert{margin:-3px 0 12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,111,105,.60);background:rgba(255,111,105,.10);color:var(--text);font-size:12px;line-height:1.5}
+    .charger-alert strong{color:#ff9c94}.charger-alert[hidden]{display:none!important}
+    html[data-theme="light"] .charger-alert strong{color:#9e2e28}
     .status-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
     .status-picks button{min-height:44px;border:1px solid var(--stroke);border-radius:11px;background:var(--panel-dark);color:var(--text);font-size:12px;font-weight:700;text-align:center}
     .status-picks button[aria-pressed="true"]{border-color:var(--accent);background:var(--panel-soft);outline:1px solid var(--accent)}
@@ -180,11 +186,55 @@ __LUNA_IMAGE_VISIBILITY__
 .hero-card:not([data-charge-state="charging"]):not([data-charge-state="paused"]):not([data-charge-state="finished"]) .hero-state{color:#edfff5}
 :root{--panel:var(--surface);--panel-soft:var(--surface2);--panel-dark:var(--bg);--stroke:var(--line);--subtle:var(--muted);--gap:var(--card-gap)}
 
+
+/* v1.2.10 – lokal speicherbare Gestaltung; alle Werte bleiben auf das Gerät beschränkt. */
+.design-scope{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:13px 0}
+.design-scope label{min-width:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--stroke);border-radius:11px;min-height:48px;padding:6px 8px;font-size:12px;font-weight:700;text-align:center;background:var(--panel-dark)}
+.design-scope label:has(input:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--panel-soft)}
+.design-scope input{accent-color:var(--accent);width:17px;height:17px;flex:none}
+.design-status{border-radius:10px;border:1px solid var(--stroke);background:var(--panel-dark);padding:11px 12px;font-size:12px;color:var(--muted);line-height:1.55;margin:12px 0}
+.design-preview{padding:10px;border:1px solid var(--line);border-radius:calc(var(--radius) + 2px);background:var(--tile);margin:10px 0 12px}
+.design-preview-inside{padding:9px;border-radius:var(--radius);background:var(--bg)}
+.design-preview-hero{padding:12px;border:var(--border-size) solid var(--line);border-radius:var(--radius);background:var(--surface);display:flex;align-items:center;gap:10px;min-height:81px}
+.design-preview-photo{width:75px;height:59px;object-fit:cover;object-position:center;border-radius:8px;flex:none;background:var(--bg)}
+.design-preview-content{display:grid;gap:4px;min-width:0;flex:1}
+.design-preview-content small{font-size:11px;color:var(--muted)}
+.design-preview-content b{font-size:14px;color:var(--text)}
+.design-preview-badge{display:inline-block;width:max-content;max-width:100%;color:var(--accent-ink);background:var(--accent);border-radius:7px;font-size:10px;font-weight:700;padding:4px 9px}
+.design-editor[hidden],.design-scope-panel[hidden]{display:none!important}
+.design-preset-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px}
+.design-preset-row button{min-height:44px;padding:6px 4px;color:var(--text);background:var(--panel-soft);border:1px solid var(--line);border-radius:9px;font-size:11px;font-weight:700}
+.design-preset-row button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.design-color-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px;margin-top:10px}
+.design-color-grid label{min-width:0;color:var(--muted);font-size:11px;font-weight:650;display:grid;gap:5px}
+.design-color-grid input[type=color]{width:100%;height:45px;cursor:pointer;border:1px solid var(--stroke);border-radius:9px;padding:3px;background:var(--panel)}
+.design-control-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+.design-control-grid > label{min-width:0}
+.design-control-grid .field,.design-control-grid .select{width:100%;min-width:0}
+.design-note{font-size:11px;color:var(--muted);line-height:1.55;margin:10px 0}
+.design-hint{font-size:11px;color:var(--warn);line-height:1.45;margin:9px 0}
+.design-help{font-size:12px;color:var(--muted);line-height:1.55}
+.design-actions{display:grid;grid-template-columns:1fr;gap:9px;margin-top:16px}
+.design-actions button{width:100%;min-height:48px;margin:0}
+.design-actions button:disabled{cursor:not-allowed;opacity:.5}
+.design-file{font-size:12px;padding:10px;max-width:100%;min-height:48px;line-height:1.2}
+.design-file::file-selector-button{padding:9px;border:1px solid var(--stroke);border-radius:8px;background:var(--panel-soft);color:var(--text);font-weight:700}
+.design-hr{border:none;border-top:1px solid var(--stroke);margin:18px 0 6px}
+/* Die gerätespezifische Farbe gilt auch in bestehenden Interaktionsflächen. */
+.sub-button{background:var(--panel-soft);border-color:var(--stroke);color:var(--accent)}
+.big-row .row-icon{background:var(--panel-soft);color:var(--accent)}
+.tabbar button.active{background:var(--panel-soft);color:var(--accent)}
+.sheet,.sheet-head{background:var(--surface)}
+.sheet-handle{background:var(--stroke)}
+.toast{background:var(--panel);border-color:var(--stroke)}
+@media(max-width:350px){.design-color-grid,.design-control-grid{grid-template-columns:1fr}.design-scope label{font-size:11px}}
+
 </style>
 <main aria-label="SmartCharge Smartphone-App Vorschau" class="phone">
 <div class="scroll-area" id="scroller">
 <section aria-label="Startseite" class="page active" data-page="start">
 <div class="top-status" data-charge-state="charging" id="top-status" role="status"><span class="status-dot" id="connection-dot"></span><span id="connection-text">Fahrzeug verbunden</span><span class="status-meta" id="connection-meta"> · Smartladen</span><time class="clock" id="clock">--:--</time></div>
+<div class="charger-alert" id="charger-alert" role="alert" hidden><strong>Wallbox-Störung</strong> · Luna meldet einen Fehlerstatus. Steckverbindung und Wallbox prüfen. Eine Ladefreigabe erfolgt nicht.</div>
 <article class="card hero-card" data-charge-state="charging" id="hero-card">
 <div class="hero-image"><img alt="Renault Twingo E-Tech elektrisch" id="car-hero" src="__LUNA_PHOTO__"/><span class="hero-state"><span class="status-dot"></span><span id="hero-connect">ANGESTECKT</span></span></div>
 <div class="vehicle-body">
@@ -239,7 +289,7 @@ __LUNA_IMAGE_VISIBILITY__
 <section class="card card-pad"><div class="row"><h2 class="section-title">Ladesteuerung</h2><span class="section-sub" id="data-quality-label">--</span></div>
 <button class="outline-button" id="pause-live" style="width:100%;min-height:48px" type="button">Laden pausieren</button>
 <p class="note" id="controller-error"></p><p class="note">Die Freigabe der echten Wallbox-Steuerung erfolgt ausschließlich über die Sicherheitsparameter der Instanz.</p>
-<p class="note">UI v1.2.8 · Smartphone mit Live-Daten.</p>
+<p class="note">UI v1.2.10 · Smartphone mit Live-Daten.</p>
 </section>
 <button class="big-row" id="settings-entry" type="button"><span class="row-icon"><svg class="svg sm" viewbox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"></path></svg></span> Einstellungen &amp; Design <svg class="svg chevron sm" viewbox="0 0 24 24"><path d="m9 5 7 7-7 7"></path></svg></button>
 </section>
@@ -265,9 +315,56 @@ __LUNA_IMAGE_VISIBILITY__
 
 
 
-<section class="card card-pad"><div class="row"><h2 class="section-title">Optik &amp; Design</h2></div>
-<p class="note">Farben, Light-/Dark-Mode, Kachelhintergrund, Kartenfarbe, Rundungen und Fahrzeugbild stellst du in IP-Symcon unter der Instanzkonfiguration &gt; Smartphone: Optik und Design ein.</p>
-<div class="detail-split"><div><span class="caption">Darstellung</span><strong id="current-theme-label">--</strong></div><div><span class="caption">Oberfläche</span><strong>UI v1.2.8</strong></div></div>
+<section class="card card-pad" id="design-panel"><div class="row"><h2 class="section-title">Optik &amp; Design</h2><span class="section-sub">UI v1.2.10</span></div>
+<p class="design-help">Das Standarddesign wird in der Symcon-Instanz festgelegt. Hier kannst du das Aussehen <strong>nur für diesen Browser / diese App</strong> anpassen. Ladedaten und Steuerung bleiben für alle Geräte gleich.</p>
+<div class="design-scope" role="group" aria-label="Speicherort für das Design">
+<label for="design-scope-global"><input id="design-scope-global" type="radio" name="design-scope" value="global" checked> Standarddesign</label>
+<label for="design-scope-local"><input id="design-scope-local" type="radio" name="design-scope" value="local"> Dieses Gerät</label>
+</div>
+<div class="design-status" id="design-status" aria-live="polite">Standarddesign aus der Symcon-Instanz aktiv.</div>
+<div class="design-preview" aria-label="Live-Vorschau des Designs"><div class="design-preview-inside"><div class="design-preview-hero"><img class="design-preview-photo" id="design-preview-photo" alt="Vorschau des Fahrzeugbildes"><div class="design-preview-content"><small>FAHRZEUGBATTERIE</small><b>61 % · 115 km</b><span class="design-preview-badge">Smart laden</span></div></div></div></div>
+<div id="design-editor" class="design-editor" hidden>
+<label class="form-label" for="design-mode">Darstellung</label>
+<select class="select" id="design-mode"><option value="dark">Dark Mode</option><option value="light">Light Mode</option></select>
+<span class="form-label" id="design-presets-label">Schnellvorlagen</span>
+<div class="design-preset-row" role="group" aria-labelledby="design-presets-label">
+<button type="button" data-design-preset="dark" aria-pressed="false">Dunkel</button>
+<button type="button" data-design-preset="light" aria-pressed="false">Hell</button>
+<button type="button" data-design-preset="custom" aria-pressed="false">Individuell</button>
+</div>
+<hr class="design-hr"><h3 class="section-title">Farben</h3>
+<div class="design-color-grid">
+<label for="design-tile">Kachelfarbe<input type="color" id="design-tile" data-design-color="UiTileColor"></label>
+<label for="design-bg">Hintergrundfarbe<input type="color" id="design-bg" data-design-color="UiBgColor"></label>
+<label for="design-surface">Kartenfarbe<input type="color" id="design-surface" data-design-color="UiSurfaceColor"></label>
+<label for="design-accent">Akzentfarbe<input type="color" id="design-accent" data-design-color="UiAccentColor"></label>
+<label for="design-text">Textfarbe<input type="color" id="design-text" data-design-color="UiTextColor"></label>
+<label for="design-muted">Nebeninformationen<input type="color" id="design-muted" data-design-color="UiMutedColor"></label>
+<label for="design-border">Rahmenfarbe<input type="color" id="design-border" data-design-color="UiBorderColor"></label>
+</div>
+<hr class="design-hr"><h3 class="section-title">Abstände und Ränder</h3>
+<div class="design-control-grid">
+<label><span class="form-label" for="design-radius">Rundung (px)</span><input class="field" id="design-radius" type="number" min="0" max="38" step="1" inputmode="numeric"></label>
+<label><span class="form-label" for="design-border-size">Rahmen (px)</span><input class="field" id="design-border-size" type="number" min="0" max="4" step="1" inputmode="numeric"></label>
+<label><span class="form-label" for="design-gap">Kartenabstand (px)</span><input class="field" id="design-gap" type="number" min="6" max="30" step="1" inputmode="numeric"></label>
+<label><span class="form-label" for="design-photo-height">Bildhöhe (px)</span><input class="field" id="design-photo-height" type="number" min="115" max="400" step="1" inputmode="numeric"></label>
+</div>
+<hr class="design-hr"><h3 class="section-title">Fahrzeugbild</h3>
+<label class="check-row" for="design-show-photo"><input id="design-show-photo" type="checkbox"><span>Fahrzeugbild anzeigen</span></label>
+<div class="design-control-grid"><label><span class="form-label" for="design-photo-fit">Bildformat</span><select class="select" id="design-photo-fit"><option value="cover">Ausschnitt füllen</option><option value="contain">Ganzes Bild</option></select></label>
+<label><span class="form-label" for="design-photo-position">Ausschnitt</span><select class="select" id="design-photo-position"><option value="center">Mitte</option><option value="top">Oben</option><option value="bottom">Unten</option></select></label></div>
+<label class="form-label" for="design-photo-file">Eigenes Bild nur auf diesem Gerät</label>
+<input class="field design-file" id="design-photo-file" type="file" accept="image/png,image/jpeg,image/webp">
+<button class="outline-button" id="design-photo-reset" type="button">Bild aus Instanz verwenden</button>
+<p class="design-note">Das Bild wird verkleinert und lokal gespeichert (nicht nach Symcon hochgeladen). Falls die App den Browser-Speicher blockiert, bleibt nur die Vorschau erhalten.</p>
+<div class="design-actions">
+<button class="full-button" id="design-save" type="button">Design auf diesem Gerät speichern</button>
+<button class="outline-button" id="design-discard" type="button">Ungespeicherte Änderungen verwerfen</button>
+<button class="outline-button" id="design-reset" type="button">Standarddesign wiederherstellen</button>
+</div>
+<p id="design-storage-warning" class="design-hint" hidden>Diese Symcon-Webansicht erlaubt derzeit keine dauerhafte lokale Speicherung. Die Vorschau funktioniert, geht aber beim Neuladen verloren.</p>
+</div>
+<div class="design-scope-panel" id="design-global-help"><p class="design-note">Das Standarddesign gilt für alle Geräte ohne eigene Anpassung. Du kannst es weiterhin zentral in der Instanzkonfiguration ändern.</p></div>
 </section>
 <section class="card card-pad"><h2 class="section-title">Ladeprioritäten</h2>
 <div class="detail-split"><div><span class="caption">Hausakku-Reserve</span><strong id="setting-reserve">--</strong></div><div><span class="caption">Aktuelles Stromlimit</span><strong id="setting-current">--</strong></div></div>
@@ -343,7 +440,9 @@ __LUNA_IMAGE_VISIBILITY__
 (function(){
   'use strict';
   const $ = id => document.getElementById(id);
-  const themeMode = '__LUNA_UI_MODE__';
+  const globalThemeConfig = __LUNA_GLOBAL_THEME__;
+  const instanceId = __LUNA_INSTANCE_ID__;
+  const defaultPhotoSrc = $('car-hero').getAttribute('src') || '';
   let state = __LUNA_INITIAL__;
   let editId = 'active';
   let dialogKind = null;
@@ -372,8 +471,15 @@ __LUNA_IMAGE_VISIBILITY__
   }
   function computeStatus(){
     const s=state||{};
-    if(!s.connected || !s.chargerFresh) return s.connected?'unknown':'ready';
     const c=String(s.connectorStatus||'').trim().toLowerCase();
+    // Ein separat frisch gemeldetes Faulted trotz altem RAW anzeigen,
+    // RAW/Regelwerte bleiben trotzdem NICHT frisch fuer Ladebefehle.
+    if(s.chargerFaultFresh===true) return 'fault';
+    if(!s.chargerFresh) return 'unknown';
+    // Faulted hat Vorrang vor 'nicht verbunden', Pause und ggf. alten Messwerten.
+    if(s.chargerFault===true || /^(?:faulted|faultet|fault|error|fehler|stoerung|störung)(?:$|[\s:;()\-\/])/i.test(c)) return 'fault';
+    if(c==='unavailable'||c==='reserved') return 'unavailable';
+    if(!s.connected) return c==='available'?'ready':'unknown';
     const est=s.estimate||{};
     const reached=est.valid===true && number(est.soc) && number(s.targetSoc) && s.targetSoc>0 && est.soc>=s.targetSoc && number(s.wallboxW) && s.wallboxW<=150 && number(s.active?.energyAcKwh) && s.active.energyAcKwh>0;
     if(c==='finishing'||reached) return 'finished';
@@ -384,13 +490,14 @@ __LUNA_IMAGE_VISIBILITY__
   function render(){
     const s=state||{}, est=s.estimate||{}, learned=s.learned||{};
     const valid=est.valid===true && number(est.soc);
-    const status=computeStatus(), glow=['charging','paused','finished'].includes(status)?status:'';
+    const status=computeStatus(), glow=['charging','paused','finished','fault'].includes(status)?status:'';
     $('hero-card').dataset.chargeState=glow;
-    $('top-status').dataset.chargeState=glow;
-    const statusTexts={charging:['Fahrzeug l\u00e4dt','L\u00c4DT'],paused:['Laden pausiert','PAUSIERT'],finished:['Laden abgeschlossen','FERTIG'],ready:[s.connected?'Fahrzeug verbunden':'Nicht verbunden',s.connected?'ANGESTECKT':'NICHT VERBUNDEN'],unknown:['Status pr\u00fcfen','UNBEKANNT']};
+    $('top-status').dataset.chargeState=status;
+    $('charger-alert').hidden=status!=='fault';
+    const statusTexts={charging:['Fahrzeug l\u00e4dt','L\u00c4DT'],paused:['Laden pausiert','PAUSIERT'],finished:['Laden abgeschlossen','FERTIG'],ready:[s.connected?'Fahrzeug verbunden':'Wallbox bereit',s.connected?'ANGESTECKT':'NICHT ANGESTECKT'],fault:['Wallbox-Störung','STÖRUNG'],unavailable:['Wallbox nicht verfügbar','NICHT VERFÜGBAR'],unknown:['Wallboxstatus prüfen','STATUS UNBEKANNT']};
     $('connection-text').textContent=statusTexts[status][0];
     $('hero-connect').textContent=statusTexts[status][1];
-    $('connection-meta').textContent=s.connected?' \u00b7 '+(s.mode==='now'?'Jetzt laden':'Smartladen'):' \u00b7 Wallbox bereit';
+    $('connection-meta').textContent=status==='fault'?' \u00b7 Stecker/Wallbox prüfen':status==='unknown'?' \u00b7 Statusdaten prüfen':status==='unavailable'?' \u00b7 Luna prüfen':s.connected?' \u00b7 '+(s.mode==='now'?'Jetzt laden':'Smartladen'):' \u00b7 Kein Fahrzeug';
     $('clock').textContent=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
     setText('soc',valid?fmt(Math.round(est.soc)):'\u2014');
     setText('range',valid&&number(est.rangeKm)?fmt(est.rangeKm):'\u2014');
@@ -416,21 +523,20 @@ __LUNA_IMAGE_VISIBILITY__
     $('live-bat').textContent=fmt(s.batterySoc);
     $('live-wallbox').textContent=number(s.wallboxW)?fmt(s.wallboxW/1000,1):'\u2014';
     $('details-mode').textContent=smart?'SMART':'JETZT';
-    $('decision-title').textContent=s.urgent?'Abfahrtsgarantie aktiv':(number(s.targetCurrent)&&s.targetCurrent>0?'Ladung freigegeben':'Ladung wartet');
-    $('decision-hint').textContent=s.reason||'Keine Regelentscheidung';
+    $('decision-title').textContent=status==='fault'?'Wallbox-Störung':status==='unknown'?'Wallboxstatus prüfen':s.urgent?'Abfahrtsgarantie aktiv':(number(s.targetCurrent)&&s.targetCurrent>0?'Ladung freigegeben':'Ladung wartet');
+    $('decision-hint').textContent=status==='fault'?('Luna-Status: '+String(s.connectorStatus||'Faulted')+' · Steckverbindung und Wallbox prüfen. Keine Ladefreigabe.'):(s.reason||'Keine Regelentscheidung');
     $('regulator-current').textContent=fmt(s.targetCurrent)+' A';
     $('live-forecast').textContent=number(s.forecastAcKwh)?fmt(s.forecastAcKwh,1)+' kWh':'\u2014';
     $('forecast-source-name').textContent=s.forecastSource||'Keine';
     $('forecast-source-status').textContent=(s.energyManager&&s.energyManager.configured)
       ? (s.energyManager.status||'Eingang noch nicht verfuegbar')
       : 'Ohne Energiemanager: DWD mit pauschaler Hausgrundlast';
-    $('live-control-note').textContent=s.isLive?'LIVE: Die Wallbox kann gesteuert werden.':'SIMULATION: Es werden keine Befehle an die Wallbox gesendet.';
+    $('live-control-note').textContent=status==='fault'?'STÖRUNG: Keine Ladefreigabe. Steckverbindung / Luna prüfen.':s.isLive?'LIVE: Die Wallbox kann gesteuert werden.':'SIMULATION: Es werden keine Befehle an die Wallbox gesendet.';
     $('data-quality-label').textContent=s.sensorsFresh?'Messwerte aktuell':'Messwerte pr\u00fcfen';
     $('pause-live').textContent=s.paused?'\u25b6 Ladung fortsetzen':'\u23f8 Laden pausieren';
     $('controller-error').textContent=s.lastCommandError?'Letzter Befehlsfehler: '+s.lastCommandError:'';
     $('setting-reserve').textContent=fmt(s.houseBatteryReservePct)+' %';
     $('setting-current').textContent=fmt(s.chargerCurrent)+' A';
-    $('current-theme-label').textContent=themeMode==='light'?'Light Mode':'Dark Mode';
     renderCharges();
     if(s.entryRequired && s.active && entryShownFor!==s.active.id && !$('dialog').classList.contains('open')) {
       entryShownFor=s.active.id;
@@ -549,6 +655,245 @@ __LUNA_IMAGE_VISIBILITY__
     setTimeout(()=>$('dialog-close').focus(),30);
   }
   function closeDialog(){ $('dialog').classList.remove('open');dialogKind=null;if(lastFocus && lastFocus.focus)lastFocus.focus(); }
+  /* Gerätespezifische Designschicht. Kein Symcon-RequestAction, kein neuer Timer. */
+  const designDark = {
+    UiTileColor:'#0B100F',UiAccentColor:'#47E19C',UiBgColor:'#0B100F',
+    UiSurfaceColor:'#151D1A',UiTextColor:'#EFF7F1',UiMutedColor:'#91A59B',UiBorderColor:'#304137'
+  };
+  const designLight = {
+    UiTileColor:'#DDEBE1',UiAccentColor:'#167653',UiBgColor:'#F5F8F5',
+    UiSurfaceColor:'#FFFFFF',UiTextColor:'#1D2A22',UiMutedColor:'#52695D',UiBorderColor:'#C9D9CD'
+  };
+  const designColorKeys = Object.keys(designDark);
+  const designCssNames = {
+    UiTileColor:['--tile'],UiAccentColor:['--accent','--mint'],UiBgColor:['--bg'],
+    UiSurfaceColor:['--surface','--surface2','--panel'],UiTextColor:['--text'],
+    UiMutedColor:['--muted','--subtle'],UiBorderColor:['--line','--stroke']
+  };
+  const designStoreKey = 'LunaSmartCharge:deviceDesign:v1:instance:' + String(instanceId);
+  let designStoreAvailable = false;
+  try {
+    const probeKey = designStoreKey+':check';
+    window.localStorage.setItem(probeKey,'1');
+    window.localStorage.removeItem(probeKey);
+    designStoreAvailable = true;
+  } catch (_) { /* Symcon-WebView kann Speicher verhindern. */ }
+  const hexColor = v => typeof v==='string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v.toUpperCase() : null;
+  const clampNumber = (v,min,max,fallback) => Number.isFinite(Number(v)) ? Math.max(min,Math.min(max,Math.round(Number(v)))) : fallback;
+  const safePhotoData = v => typeof v==='string' && v.length<230000 && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null;
+  function globalDesignForMode(mode){
+    const target=mode==='light'?designLight:designDark;
+    const colors={};
+    for(const key of designColorKeys){
+      const current=hexColor(globalThemeConfig[key])||designDark[key];
+      // Entspricht LunaUiTheme::effectiveColors: Light-Defaults nur bei Standard-Dark-Farben.
+      colors[key]=mode==='light' && current===designDark[key].toUpperCase() ? target[key] : current;
+    }
+    return {
+      mode, colors, radius:clampNumber(globalThemeConfig.UiRadiusPx,0,38,20),
+      border:clampNumber(globalThemeConfig.UiBorderPx,0,4,1),
+      gap:clampNumber(globalThemeConfig.UiGapPx,6,30,13),
+      photoHeight:clampNumber(globalThemeConfig.UiPhotoHeightPx,115,400,220),
+      photoFit:globalThemeConfig.UiPhotoFit==='contain'?'contain':'cover',
+      photoPosition:['center','top','bottom'].includes(globalThemeConfig.UiPhotoPosition)?globalThemeConfig.UiPhotoPosition:'center',
+      showPhoto:globalThemeConfig.UiShowPhoto!==false,photoData:null,preset:'custom'
+    };
+  }
+  function presetDesign(mode,previous){
+    const next=globalDesignForMode(mode);
+    next.colors={...(mode==='light'?designLight:designDark)};
+    if(previous){next.photoData=previous.photoData;next.showPhoto=previous.showPhoto;}
+    next.preset=mode;
+    return next;
+  }
+  function normalizeDesign(raw){
+    if(!raw || typeof raw!=='object' || !['light','dark'].includes(raw.mode))return null;
+    const base=globalDesignForMode(raw.mode);
+    if(!raw.colors || typeof raw.colors!=='object')return null;
+    for(const key of designColorKeys)base.colors[key]=hexColor(raw.colors[key])||base.colors[key];
+    base.radius=clampNumber(raw.radius,0,38,base.radius);
+    base.border=clampNumber(raw.border,0,4,base.border);
+    base.gap=clampNumber(raw.gap,6,30,base.gap);
+    base.photoHeight=clampNumber(raw.photoHeight,115,400,base.photoHeight);
+    base.photoFit=raw.photoFit==='contain'?'contain':'cover';
+    base.photoPosition=['center','top','bottom'].includes(raw.photoPosition)?raw.photoPosition:'center';
+    base.showPhoto=raw.showPhoto!==false;
+    base.photoData=safePhotoData(raw.photoData);
+    base.preset=['dark','light','custom'].includes(raw.preset)?raw.preset:'custom';
+    return base;
+  }
+  function readDeviceDesign(){
+    if(!designStoreAvailable)return null;
+    try {
+      const raw=window.localStorage.getItem(designStoreKey);
+      if(!raw || raw.length>250000)return null;
+      const data=JSON.parse(raw);
+      return data && data.version===1 ? normalizeDesign(data.settings) : null;
+    }catch(_){return null;}
+  }
+  let persistedDeviceDesign=readDeviceDesign();
+  let designScope=persistedDeviceDesign?'local':'global';
+  let designDraft=persistedDeviceDesign ? structuredDesign(persistedDeviceDesign) : globalDesignForMode(globalThemeConfig.UiMode==='light'?'light':'dark');
+  let designDirty=false;
+  function structuredDesign(d){return JSON.parse(JSON.stringify(d));}
+  function contrastText(hex){
+    const vals=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+    return (0.2126*vals[0]+0.7152*vals[1]+0.0722*vals[2])>=155?'#0B1510':'#FFFFFF';
+  }
+  function applyDeviceDesign(){
+    const d=designScope==='local'?designDraft:globalDesignForMode(globalThemeConfig.UiMode==='light'?'light':'dark');
+    const root=document.documentElement;
+    root.dataset.theme=d.mode;
+    root.style.colorScheme=d.mode;
+    document.body.style.colorScheme=d.mode;
+    for(const key of designColorKeys){for(const cssName of designCssNames[key])root.style.setProperty(cssName,d.colors[key]);}
+    root.style.setProperty('--accent-ink',contrastText(d.colors.UiAccentColor));
+    root.style.setProperty('--panel-soft',d.colors.UiSurfaceColor);
+    root.style.setProperty('--panel-dark',d.colors.UiBgColor);
+    root.style.setProperty('--radius',d.radius+'px');
+    root.style.setProperty('--border-size',d.border+'px');
+    root.style.setProperty('--card-gap',d.gap+'px');
+    root.style.setProperty('--gap',d.gap+'px');
+    root.style.setProperty('--photo-height',d.photoHeight+'px');
+    root.style.setProperty('--photo-fit',d.photoFit);
+    root.style.setProperty('--photo-pos',d.photoPosition);
+    $('car-hero').src=d.photoData||defaultPhotoSrc;
+    $('design-preview-photo').src=d.photoData||defaultPhotoSrc;
+    $('car-hero').closest('.hero-image').style.display=d.showPhoto?'block':'none';
+    $('design-preview-photo').style.display=d.showPhoto?'':'none';
+    $('design-preview-photo').style.objectFit=d.photoFit;
+    $('design-preview-photo').style.objectPosition='center '+d.photoPosition;
+  }
+  function renderDesignEditor(){
+    $('design-scope-global').checked=designScope==='global';
+    $('design-scope-local').checked=designScope==='local';
+    $('design-editor').hidden=designScope!=='local';
+    $('design-global-help').hidden=designScope!=='global';
+    const d=designDraft;
+    $('design-mode').value=d.mode;
+    for(const input of document.querySelectorAll('[data-design-color]'))input.value=d.colors[input.dataset.designColor];
+    $('design-radius').value=d.radius;
+    $('design-border-size').value=d.border;
+    $('design-gap').value=d.gap;
+    $('design-photo-height').value=d.photoHeight;
+    $('design-photo-fit').value=d.photoFit;
+    $('design-photo-position').value=d.photoPosition;
+    $('design-show-photo').checked=d.showPhoto;
+    $('design-photo-reset').disabled=!d.photoData;
+    $('design-save').disabled=!designStoreAvailable;
+    $('design-storage-warning').hidden=designStoreAvailable;
+    for(const b of document.querySelectorAll('[data-design-preset]'))b.setAttribute('aria-pressed',String(b.dataset.designPreset===d.preset));
+    const note=designScope==='global'
+      ? 'Standarddesign aus der Instanz aktiv. Änderungen wirken zentral über die Management-Konsole.'
+      : (!designStoreAvailable?'Lokale Vorschau aktiv, aber dauerhafte Speicherung ist in dieser Webansicht blockiert.'
+        : designDirty?'Lokale Vorschau aktiv – Änderungen noch nicht gespeichert.'
+        :'Individuelles Design auf diesem Gerät aktiv und gespeichert.');
+    $('design-status').textContent=note;
+    applyDeviceDesign();
+  }
+  function markDeviceChanged(){if(designScope!=='local')return;designDirty=true;designDraft.preset='custom';renderDesignEditor();}
+  function resetDeviceToGlobal(){
+    if(designStoreAvailable){try{window.localStorage.removeItem(designStoreKey);}catch(_){/* kein Schreibrecht */}}
+    persistedDeviceDesign=null;
+    designScope='global';designDirty=false;
+    designDraft=globalDesignForMode(globalThemeConfig.UiMode==='light'?'light':'dark');
+    renderDesignEditor();toast('Standarddesign wiederhergestellt.');
+  }
+  function bindDesign(){
+    $('design-scope-global').addEventListener('change',()=>{if($('design-scope-global').checked)resetDeviceToGlobal();});
+    $('design-scope-local').addEventListener('change',()=>{
+      if(!$('design-scope-local').checked)return;
+      designScope='local';designDirty=!persistedDeviceDesign;
+      designDraft=persistedDeviceDesign?structuredDesign(persistedDeviceDesign):globalDesignForMode(globalThemeConfig.UiMode==='light'?'light':'dark');
+      renderDesignEditor();
+    });
+    $('design-mode').addEventListener('change',e=>{
+      // Modewechsel gibt der neuen Darstellung passende Standardfarben, individuell bleibt auswählbar.
+      designDraft=presetDesign(e.target.value,designDraft);
+      designDirty=true;renderDesignEditor();
+    });
+    document.querySelectorAll('[data-design-preset]').forEach(button=>button.addEventListener('click',()=>{
+      const preset=button.dataset.designPreset;
+      if(preset!=='custom')designDraft=presetDesign(preset,designDraft);
+      else designDraft.preset='custom';
+      designDirty=true;renderDesignEditor();
+    }));
+    for(const input of document.querySelectorAll('[data-design-color]')){
+      input.addEventListener('input',()=>{
+        designDraft.colors[input.dataset.designColor]=hexColor(input.value)||designDraft.colors[input.dataset.designColor];
+        designDirty=true;designDraft.preset='custom';applyDeviceDesign();
+        $('design-status').textContent='Lokale Vorschau aktiv – Änderungen noch nicht gespeichert.';
+        for(const b of document.querySelectorAll('[data-design-preset]'))b.setAttribute('aria-pressed',String(b.dataset.designPreset==='custom'));
+      });
+    }
+    for(const [id,key,min,max] of [
+      ['design-radius','radius',0,38],['design-border-size','border',0,4],
+      ['design-gap','gap',6,30],['design-photo-height','photoHeight',115,400]
+    ]){
+      $(id).addEventListener('change',e=>{
+        designDraft[key]=clampNumber(e.target.value,min,max,designDraft[key]);markDeviceChanged();
+      });
+    }
+    for(const [id,key] of [['design-photo-fit','photoFit'],['design-photo-position','photoPosition']]){
+      $(id).addEventListener('change',e=>{designDraft[key]=e.target.value;markDeviceChanged();});
+    }
+    $('design-show-photo').addEventListener('change',e=>{designDraft.showPhoto=e.target.checked;markDeviceChanged();});
+    $('design-photo-reset').addEventListener('click',()=>{designDraft.photoData=null;$('design-photo-file').value='';markDeviceChanged();});
+    $('design-photo-file').addEventListener('change',async e=>{
+      const file=e.target.files && e.target.files[0];
+      if(!file)return;
+      if(!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>8*1024*1024){toast('Bitte PNG, JPG oder WebP bis 8 MB wählen.');e.target.value='';return;}
+      try{
+        const photo=await downsizeDevicePhoto(file);
+        designDraft.photoData=photo;designDraft.showPhoto=true;markDeviceChanged();
+        toast('Fahrzeugbild für dieses Gerät übernommen.');
+      }catch(err){toast(err.message||'Bild konnte nicht verarbeitet werden.');}
+      e.target.value='';
+    });
+    $('design-save').addEventListener('click',()=>{
+      if(!designStoreAvailable){toast('Lokaler Speicher ist in dieser App nicht verfügbar.');return;}
+      try{
+        const normalized=normalizeDesign(designDraft);
+        if(!normalized)throw new Error('Design ungültig');
+        window.localStorage.setItem(designStoreKey,JSON.stringify({version:1,settings:normalized}));
+        persistedDeviceDesign=structuredDesign(normalized);designDirty=false;
+        renderDesignEditor();toast('Design nur auf diesem Gerät gespeichert.');
+      }catch(err){toast('Speichern fehlgeschlagen (Speicher voll oder blockiert).');}
+    });
+    $('design-discard').addEventListener('click',()=>{
+      designDraft=persistedDeviceDesign?structuredDesign(persistedDeviceDesign):globalDesignForMode(globalThemeConfig.UiMode==='light'?'light':'dark');
+      designDirty=false;renderDesignEditor();toast('Änderungen verworfen.');
+    });
+    $('design-reset').addEventListener('click',resetDeviceToGlobal);
+    renderDesignEditor();
+  }
+  async function downsizeDevicePhoto(file){
+    // Kleine lokale Data-URL. Kein Upload zum Symcon-Server / keine Netzanforderung.
+    let image;
+    if(typeof createImageBitmap==='function'){
+      image=await createImageBitmap(file);
+    }else{
+      const url=URL.createObjectURL(file);
+      try{image=await new Promise((resolve,reject)=>{
+        const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('Bildformat nicht lesbar'));img.src=url;
+      });}finally{URL.revokeObjectURL(url);}
+    }
+    try{
+      const width=image.width||image.naturalWidth, height=image.height||image.naturalHeight;
+      if(!width||!height)throw new Error('Ungültige Bildmaße');
+      const maxScale=Math.min(1,900/width,550/height);
+      const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(width*maxScale));canvas.height=Math.max(1,Math.round(height*maxScale));
+      canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+      for(const q of [.76,.63,.5,.4]){
+        const out=canvas.toDataURL('image/webp',q);
+        if(safePhotoData(out))return out;
+        // Alte Browser unterstützen kein WebP-Export.
+        const jpg=canvas.toDataURL('image/jpeg',q);
+        if(safePhotoData(jpg))return jpg;
+      }
+      throw new Error('Foto zu groß für die lokale Speicherung. Bitte kleineres Bild wählen.');
+    }finally{if(image && typeof image.close==='function')image.close();}
+  }
   function bindUI(){
     document.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.tab)));
     $('settings-entry').addEventListener('click',()=>showPage('settings'));
@@ -591,7 +936,7 @@ __LUNA_IMAGE_VISIBILITY__
       if(send('createManual',data)){closeDialog();toast('Ladesitzung an Symcon gesendet.');}
     });
   }
-  document.documentElement.dataset.theme=themeMode;
+  bindDesign();
   bindUI();
   window.handleMessage=function(next){if(typeof next==='string'){try{next=JSON.parse(next)}catch(_err){return;}}if(next&&typeof next==='object'){state=next;render();}};
   render();
