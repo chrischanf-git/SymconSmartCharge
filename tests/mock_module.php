@@ -92,3 +92,49 @@ $blocked=false;
 try { $dash->RequestAction('UI','{}'); }catch(InvalidArgumentException $e){$blocked=true;}
 if (!$blocked) throw new Exception('Dashboard unexpectedly allows writes');
 echo "MOCK DASHBOARD: separate module, payload, theme and read-only behavior PASSED\n";
+
+// Neu in 1.2.5: Optionaler Energiemanager wird gelesen, aber nicht ungeprueft live geschaltet.
+$now = time();
+$h = intdiv($now, 3600) * 3600;
+$emRows = [];
+for ($i=0;$i<24;$i++) {
+    $emRows[] = ['ts'=>$h+$i*3600,'pvW'=>8500,'houseW'=>1900,'heatPumpW'=>600,'batteryReserveW'=>800];
+}
+$emId=65430;
+$GLOBALS['MOCK_VALUES'][$emId] = json_encode([
+    'schema'=>'symcon.energy-hourly.v1','generatedAt'=>$now-45,
+    'houseIncludesHeatPump'=>true,'slots'=>$emRows
+]);
+$m->props['EnergyManagerForecastJsonID']=$emId;
+$state = json_decode($m->attrs['State'], true);
+$state['departureAuto']=false;
+$state['departure']=$now+3*3600;
+$m->attrs['State']=json_encode($state);
+$before=json_decode($m->GetDashboardData(),true);
+if (empty($before['energyManager']['valid']) || $before['forecastSource']==='Energiemanager') {
+    throw new Exception('Energiemanager muss vorerst nur lesend und unverbindlich sein');
+}
+$m->props['EnergyManagerUseForPlanning']=true;
+$after=json_decode($m->GetDashboardData(),true);
+if ($after['forecastSource']!=='Energiemanager' || $after['forecastAcKwh']<=0 || !$after['energyManager']['valid']) {
+    throw new Exception('Freigegebene Energiemanager-Stundenprognose kommt nicht im Controller an');
+}
+// Alle bisherigen Live-Schalter auf an: die neue Prognose-Freigabe muss weiterhin sperren.
+foreach (['LiveControl','CurrentControlVerified','HardwareProtectionConfirmed','PhasesVerified'] as $key) {
+    $m->props[$key]=true;
+}
+$m->props['MaxGridImportW']=11000;
+if (json_decode($m->GetDashboardData(),true)['isLive']) {
+    throw new Exception('Energiemanager kann unbestaetigt Live-Steuerung freischalten');
+}
+$m->props['EnergyManagerControlVerified']=true;
+if (!json_decode($m->GetDashboardData(),true)['isLive']) {
+    throw new Exception('Getrennte Energiemanager-Freigabe nicht ausgewertet');
+}
+// Sicherheitsfreigaben nur im Test gesetzt: niemals Befehle ausloesen, da Mock keine Sensoren liefert.
+$m->props['LiveControl']=false;
+$m->Tick();
+if (!$m->lastPayload || $m->lastPayload['forecastSource']!=='Energiemanager') {
+    throw new Exception('Visualisierungs-Payload liefert Energieplanung nicht');
+}
+echo "MOCK ENERGIEMANAGER: optional, DWD-Fallback, Datenfluss, Live-Sperre und Payload BESTANDEN\n";

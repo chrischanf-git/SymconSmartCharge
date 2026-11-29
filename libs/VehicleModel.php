@@ -230,4 +230,74 @@ final class LunaVehicleModel
         return ['consumption' => round($cons, 3), 'efficiency' => round($eff, 4),
             'drivingSamples' => $nDrive, 'efficiencySamples' => $nEff];
     }
+
+    /**
+     * Nachvollziehbare Datenbasis fuer das bestehende Lernmodell (ohne Schreibzugriff).
+     * Die Regeln und 80/20-Gewichtung entsprechen learn(). Es wird nichts erlernt,
+     * wenn Anfangs-/End-SoC oder der Kilometerstand nicht sicher dokumentiert sind.
+     */
+    public static function learningEvidence(array $history, ?array $active, float $capacityKwh): array
+    {
+        $rows = $history;
+        if ($active !== null) $rows[] = $active;
+        usort($rows, static fn(array $a, array $b): int => ($a['plugTs'] ?? 0) <=> ($b['plugTs'] ?? 0));
+        $cons = 14.5;
+        $eff = 0.91;
+        $latestDrive = null;
+        $latestEfficiency = null;
+        $driveCount = 0;
+        $effCount = 0;
+        $previous = null;
+        foreach ($rows as $row) {
+            if ($previous !== null && ($previous['unplugTs'] ?? null) !== null
+                && ($previous['actualEndSocPct'] ?? null) !== null
+                && ($previous['odoKm'] ?? null) !== null && ($row['odoKm'] ?? null) !== null
+                && ($row['socAnchorMoment'] ?? '') === 'plug'
+                && ($row['socAnchorPct'] ?? null) !== null && empty($row['externallyCharged'])) {
+                $km = (int)$row['odoKm'] - (int)$previous['odoKm'];
+                $percent = (float)$previous['actualEndSocPct'] - (float)$row['socAnchorPct'];
+                if ($km >= 20 && $km <= 1000 && $percent > 3) {
+                    $sample = ($percent / 100 * $capacityKwh) / $km * 100;
+                    if ($sample >= 8 && $sample <= 28) {
+                        $before = $cons;
+                        $cons = 0.8 * $cons + 0.2 * $sample;
+                        ++$driveCount;
+                        $latestDrive = [
+                            'fromTs' => (int)$previous['unplugTs'], 'toTs' => (int)$row['plugTs'],
+                            'km' => $km, 'socBefore' => (float)$previous['actualEndSocPct'],
+                            'socAfter' => (float)$row['socAnchorPct'], 'deltaSocPct' => $percent,
+                            'sampleKwh100' => round($sample, 3),
+                            'priorKwh100' => round($before, 3), 'resultKwh100' => round($cons, 3),
+                        ];
+                    }
+                }
+            }
+            if (($row['unplugTs'] ?? null) !== null && ($row['actualEndSocPct'] ?? null) !== null
+                && ($row['socAnchorPct'] ?? null) !== null && !empty($row['meterValid'])
+                && ($row['energySource'] ?? 'api') !== 'manual') {
+                $ac = (float)($row['energyAcKwh'] ?? 0) - (float)($row['anchorEnergyKwh'] ?? 0);
+                $percent = (float)$row['actualEndSocPct'] - (float)$row['socAnchorPct'];
+                if ($ac >= 1.0 && $percent >= 4) {
+                    $sample = ($percent / 100 * $capacityKwh) / $ac;
+                    if ($sample >= 0.65 && $sample <= 0.98) {
+                        $before = $eff;
+                        $eff = 0.8 * $eff + 0.2 * $sample;
+                        ++$effCount;
+                        $latestEfficiency = [
+                            'ts' => (int)$row['unplugTs'], 'acKwh' => round($ac, 3),
+                            'deltaSocPct' => $percent, 'sampleFraction' => round($sample, 4),
+                            'priorFraction' => round($before, 4), 'resultFraction' => round($eff, 4),
+                        ];
+                    }
+                }
+            }
+            $previous = $row;
+        }
+        return [
+            'consumptionStart' => 14.5, 'efficiencyStart' => 0.91,
+            'drivingSamples' => $driveCount, 'efficiencySamples' => $effCount,
+            'lastDrive' => $latestDrive, 'lastEfficiency' => $latestEfficiency,
+        ];
+    }
+
 }

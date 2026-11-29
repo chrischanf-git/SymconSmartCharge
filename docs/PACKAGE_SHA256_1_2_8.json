@@ -1,0 +1,26 @@
+{
+  "name": "SymconSmartCharge",
+  "version": "1.2.8",
+  "build": 14,
+  "created": "2026-11-29",
+  "fileCount": 17,
+  "files": {
+    "Dashboard/form.json": "9df0639d529b91904c1dcdae318d971958dc92f3d315872d60623b0efb1e524c",
+    "Dashboard/module.html": "882b41cb6234f44c13de1801926c89014af295ba992bb45a6668b097caa68cc0",
+    "Dashboard/module.json": "eae05b0101774ec5313063d1160ac7c02a0515d8d19e4dfc2cba8cc3f311db2f",
+    "Dashboard/module.php": "38e25439d479bbdaa1eb4bfa69153307fad1dea9afad1de053488cf5dfd1c075",
+    "SmartCharge/form.json": "01e3a4134b36dc1ed9d50b57c9793efc289668d28dae69c7fe68e65f3bceb9ac",
+    "SmartCharge/module.html": "b164639ee34d0130fe7bab4121decfabf70caea9fbbbb0858773e2e9b0225cdc",
+    "SmartCharge/module.json": "2df0d4321324800682b2409c6ec77a3084bc505b53284d6e172563ccaf0a777a",
+    "SmartCharge/module.php": "c8716363a8700bab6a2b270862c3e3e235dd1483828b8ac072f8cbddbc5c3a69",
+    "imgs/renault-twingo-2026.webp": "a55da8b7025c56ee6249a6426052aaa19d6b212db9d030babbba01dda773dc93",
+    "library.json": "8693253dc0fbfa744ae856699d7bb40b880787844d822d1af8f46020157cb38c",
+    "libs/ChargePlanner.php": "d4ecd36260f51d6920cfcbc003b388190d4e40a28ff5c13341036ff542405c28",
+    "libs/ChargeRegulator.php": "a561505f2c19c35e11db773118ad7032613bfc13ca848ec369214dccec322b0b",
+    "libs/ChargingPlan.php": "530cab0bfb3cb1bfa72de1b1ad4008f714c13b8bb489c4579cba0fb524deb6aa",
+    "libs/EnergyManagerForecast.php": "f485b999b1a9085b341e38758c6d618c53bc8808581f2432b180387b644a8892",
+    "libs/SemForecastV1.php": "ac50edd4899fe6755e2a8fe5f33f57c80270d6403ac6ed6ee84596fad9dbf196",
+    "libs/UiTheme.php": "33371cc9fdc65483ccfe79322267a1b017c37698e6f90649bdb94ead919e7dd9",
+    "libs/VehicleModel.php": "ed06403967498a2c1369911d023e206a9240d3f06c8899474dcc966ac4529caa"
+  }
+}

@@ -1,0 +1,76 @@
+OK  AC-Energie steigt als Delta
+OK  Gleicher Zaehlerstand erhoeht Zeitfenster, kein doppeltes Zaehlen
+OK  SoC-Schaetzung aus AC-kWh und Wirkungsgrad
+OK  Nachtraegliche Eingabe jetzt addiert fruehere kWh nicht erneut
+OK  Neue kWh nach Eingabe zaehlen
+OK  Ungeklärter Zaehlerreset verwirft SoC-Schaetzung
+OK  Neuer Session-Identifier kann gueltigen Reset signalisieren
+OK  Lernen aus dokumentierter Fahrt mit gemessenem End-SoC
+OK  Externe Ladungen werden nicht zum Verbrauchslernen genutzt
+OK  PV-Ueberschuss mit 3 Phasen wird auf 8 A begrenzt
+OK  Ohne aktuelle PV-Erzeugung trotz Export kein Smartladen
+OK  Hausspeicher unter Reserve stoppt Smartladung
+OK  Jetztmodus begrenzt 6,6 kW Fahrzeuglader auf 9 A 3-phasig
+OK  Ohne aktuelle Eingangswerte keine Freigabe
+OK  Zeitaufgeloeste PV-Prognose wird fuer die Ladeplanung verwendet
+OK  Historische Ladesitzung inklusive AC-kWh kann manuell erfasst werden
+OK  Nachtraegliche Energiekorrektur mit Originalwert
+OK  Manuell korrigierte Energiewerte werden nicht zum Wirkungsgrad-Lernen verwendet
+OK  Manuelle unplausible Energiewerte werden abgewiesen
+OK  PV-Prognose veraendert rechtzeitig den Abfahrtslade-Puffer
+ALLE TESTS BESTANDEN
+OK: Symcon Stundenformat mit PV/Haus/WP/Batterie wird angenommen
+OK: Abzug Hausverbrauch und Batteriespeicherreserve genau einmal
+OK: Stundenbasierter PV-Ladeplan mit 6-A-Startschwelle bei drei Phasen
+OK: Prognose deckt volle Abfahrtszeit ab
+OK: Einphasige Mindestleistung wird getrennt berechnet
+OK: Weniger als 90 Prozent Abdeckung nicht hochrechnen
+OK: Veraltete Prognose wird nicht genutzt
+OK: Unbekanntes Schema wird abgewiesen
+OK: Doppelte WP-Abrechnung nicht erlaubt
+OK: Unplausible E-Auto PV-Zuweisung abgewiesen
+OK: Doppelte Stunden abgewiesen
+OK: Speicherreserve oder explizites Budget sind Pflicht
+OK: Advisory: mit 25 Prozent PV-Unsicherheit verbleibt Netzanteil
+OK: Unmögliches Ladeziel wird als solches markiert
+OK: Ohne Auto-SoC keine erfundene Abfahrtsgarantie
+OK: Fahrverbrauchs-Beleg stimmt mit Lernalgorithmus ueberein
+OK: 80/20-Mischung wird nachvollziehbar dokumentiert
+OK: Effizienz-Lernbelege stimmen mit Algorithmus ueberein
+ENERGIEMANAGER-TESTS BESTANDEN
+PASS: Noon defaults, weekends/DST, manual overrides, Light/Dark and separate tile/background/card colors
+MOCK MODUL: Start, Tile, RequestAction, Manualhistorie, Simulation BESTANDEN
+MOCK DASHBOARD: separate module, payload, theme and read-only behavior PASSED
+MOCK ENERGIEMANAGER: optional, DWD-Fallback, Datenfluss, Live-Sperre und Payload BESTANDEN
+OK: Mitgelieferte Beispiele im produktiven Betrieb gesperrt
+OK: Original-SEM-Vollbeispiel mit 25 echten Intervallen
+OK: Snapshot-ID und Ablaufgrenze werden beibehalten
+OK: Gesamter Planungshorizont mit TEILSTUNDEN abgedeckt
+OK: Unterhalb 6 A PV-Budget wird nicht zur Ladeenergie hochgerechnet
+OK: Partial mit explizit unbekannten Intervallen parsebar
+OK: Partial ohne Zeitabdeckung faellt zurueck (null != 0 W)
+OK: unavailable ist nicht unbemerkt nutzbar
+OK: Winterzeit-Doppelstunde per Unixzeit eindeutig und zusammenhaengend
+OK: Korrekte reale schemaVersion=1 Datei wird angenommen
+OK: Falsche Verbraucherkennung abgelehnt
+OK: Keine fiktive Leistungsreservierung zulassen
+OK: Falsche Haus-Verbrauchsbilanz nicht doppelt verrechnen
+OK: Widerspruechlicher Watt-Budgetwert abgelehnt
+OK: Widerspruechlicher Wh-Budgetwert abgelehnt
+OK: Zeitluecke zwischen zwei Intervallen abgelehnt
+OK: Intervall laenger als 3600 Sekunden abgelehnt
+OK: Unbekanntes Budget kann nicht als gueltig gelten
+OK: Partial ohne Qualitaetsabweichung abgelehnt
+OK: Unavailable mit Slots wird nicht akzeptiert
+OK: Erstellung 200 Sekunden in Zukunft abgelehnt
+OK: Snapshot genau bei validUntil abgelaufen
+OK: Alter ueber MaxAge wird abgelehnt
+OK: Nicht 100% Abdeckung erfuellt: keine Vollprognose
+OK: Echte gueltige 0 W korrekt von unbekannt unterschieden
+SEM v1 PARSER-TESTS BESTANDEN
+SEM MISSING PROVIDER: fallback, status, simulation OK
+MOCK MODUL: Start, Tile, RequestAction, Manualhistorie, Simulation BESTANDEN
+MOCK DASHBOARD: separate module, payload, theme and read-only behavior PASSED
+MOCK ENERGIEMANAGER: optional, DWD-Fallback, Datenfluss, Live-Sperre und Payload BESTANDEN
+SEM v1 MODULINTEGRATION: readonly tick, caching, fallback, consumer, live gate PASSED
+SEM UI 1.2.6: Smartphone 320/390/430 und Dashboard 390/1366, keine JS-/Scrollfehler

@@ -1,0 +1,22 @@
+<?php
+declare(strict_types=1);
+ob_start();
+require __DIR__ . '/mock_module.php';
+ob_end_clean();
+$m = $GLOBALS['TEST_MAIN'];
+$now = time();
+$state = LunaVehicleModel::freshState();
+$state['departure'] = $now + 24 * 3600;
+$state['departureAuto'] = false;
+$prev = LunaVehicleModel::newSession($now - 9 * 86400, 0.0, 'H1');
+LunaVehicleModel::saveEntry($prev,['odoKm'=>15000,'socPct'=>28,'moment'=>'plug'], $now-9*86400);
+$prev['energyAcKwh']=5.6;
+$prev['actualEndSocPct']=52;
+$prev['unplugTs']=$now-9*86400+3600;
+$active = LunaVehicleModel::newSession($now - 1800, 1.0, 'H2');
+LunaVehicleModel::saveEntry($active,['odoKm'=>15105,'socPct'=>17,'moment'=>'plug'], $now-1800);
+$active['energyAcKwh'] = 3.9;
+$state['history']=[$prev];$state['active']=$active;
+$state['learned']=LunaVehicleModel::learn($state['history'],$active,27.5);
+$m->attrs['State']=json_encode($state);
+print $m->GetVisualizationTile();
