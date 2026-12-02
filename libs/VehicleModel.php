@@ -18,6 +18,9 @@ final class LunaVehicleModel
             'targetCurrent' => 0, 'reason' => 'Noch keine Daten', 'lastCommandTs' => 0,
             'lastSwitchTs' => 0, 'lastCommandTarget' => null, 'lastCommandError' => '',
             'lastDecision' => '', 'surplusEmaW' => null, 'surplusPositiveTicks' => 0,
+            'healthyControlPolls' => 0, 'lastHealthyRawTs' => 0,
+            'livePending' => null, 'liveCommandFault' => '',
+            'liveControlStatus' => 'Simulation / noch nicht freigegeben',
         ];
     }
 

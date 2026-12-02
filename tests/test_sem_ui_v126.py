@@ -13,7 +13,7 @@ with sync_playwright() as pw:
         page.set_content(h_mobile,wait_until='load')
         page.locator('[data-tab="details"]').click()
         assert page.locator('#forecast-source-name').is_visible()
-        assert 'v1.2.11' in page.locator('.page[data-page="details"]').inner_text()
+        assert 'v1.2.12' in page.locator('.page[data-page="details"]').inner_text()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),f'mobile overflow: {width}'
         if width==390:
             page.screenshot(path=str(root/'docs/previews/SmartCharge_v1_2_6_Details.png'),full_page=False)
@@ -30,4 +30,4 @@ with sync_playwright() as pw:
         assert not errors,errors
         page.close()
     browser.close()
-print('SEM UI 1.2.11: Smartphone 320/390/430 und Dashboard 390/1366, keine JS-/Scrollfehler')
+print('SEM UI 1.2.12: Smartphone 320/390/430 und Dashboard 390/1366, keine JS-/Scrollfehler')

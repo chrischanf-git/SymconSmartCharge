@@ -2,7 +2,7 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "Luna SmartCharge v1.2.11 - Sitzungsfortsetzung bei Luna-Offline, SEM-v1 und DWD-Fallback."
+      "caption": "Luna SmartCharge v1.2.12 - Echte Wallboxsteuerung via Symcon-Aktionsskript; Freigabe und Diagnose unter LIVE-STEUERUNG."
     },
     {
       "type": "NumberSpinner",
@@ -232,7 +232,7 @@
         {
           "type": "CheckBox",
           "name": "EnergyManagerUseForPlanning",
-          "caption": "SEM/Legacy Planungsbudget statt DWD verwenden (zunaechst NUR SIMULATION)"
+          "caption": "SEM/Legacy statt DWD in der Planung verwenden (LIVE nur nach separater SEM-Pruefung)"
         },
         {
           "type": "CheckBox",
@@ -252,31 +252,35 @@
     },
     {
       "type": "ExpansionPanel",
-      "caption": "Live-Steuerung: erst nach technischer Pruefung freigeben",
+      "caption": "LIVE-STEUERUNG: Luna freigeben und Regeln aktivieren",
       "items": [
         {
           "type": "Label",
-          "caption": "ACHTUNG: Cloud-Regelung ersetzt KEIN hardwareseitiges Schutz-/Lastmanagement. Ohne alle vier Freigaben werden keine Befehle gesendet."
+          "caption": "ECHTER BETRIEB: Nach erfuellter Freigabe steuert SmartCharge CA_LUNA_MAX_CURRENT (6-16 A) und CA_LUNA_ENABLE per RequestAction. Eine Live-Freigabe ersetzt keine Schutz- und Abschalteinrichtung. Bei Cloud-Ausfall kann die Luna mit dem zuletzt gesetzten Strom WEITERLADEN."
         },
         {
           "type": "CheckBox",
           "name": "CurrentControlVerified",
-          "caption": "API-Ladestrom mehrfach an Luna im Livebetrieb getestet"
+          "caption": "CA_LUNA_MAX_CURRENT und ENABLE per RequestAction real mit Luna geprueft"
         },
         {
           "type": "CheckBox",
           "name": "HardwareProtectionConfirmed",
-          "caption": "Unabhaengiges elektrisches Lastmanagement/Absicherung bestaetigt"
+          "caption": "Unabhaengige elektrische Schutzorgane / zulaessige Dauerlast / Lastgrenze bestaetigt"
         },
         {
           "type": "CheckBox",
           "name": "PhasesVerified",
-          "caption": "Festen Phasenmodus und Fahrzeuglader bestaetigt"
+          "caption": "Phasenzahl und zulaessige Stromstaerke am Fahrzeug real geprueft"
         },
         {
           "type": "CheckBox",
           "name": "LiveControl",
-          "caption": "LIVE-STEUERUNG ERLAUBEN (nur nach allen Tests)"
+          "caption": "Luna durch SmartCharge LIVE steuern (nach Kontrolle aller Sicherheitsfreigaben)"
+        },
+        {
+          "type": "Label",
+          "caption": "Vor Freigabe: Skript 12864 mit zyklischem Poll (ca. 60 s), Variable-Aktionen an CA_LUNA_ENABLE/MAX_CURRENT, frische Grid/PV/Batterie-Daten, MaxGridImportW > 0 und die richtige Phasenzahl pruefen. Zwei neue gueltige Luna-Polls sind vor dem Start erforderlich. Pausieren/Abfahrtsziel funktionieren danach direkt in der Smartphone-Kachel."
         }
       ]
     },
@@ -308,7 +312,7 @@
   "actions": [
     {
       "type": "Label",
-      "caption": "Im Simulationsbetrieb werden Soll-Ampere und Begruendung berechnet, aber keine Charge-Amps-Befehle ausgeloest."
+      "caption": "Zur Aktivierung: zuerst Phasen, Stromlimits, Sensoren und Aktionsskript 12864 testen; anschliessend die vier Checkboxen unter LIVE-STEUERUNG aktivieren und Uebernehmen. Die Kachel zeigt dann LIVE bzw. den genauen Sperrgrund. LiveControl AUS schickt KEINEN Stop; zum Anhalten die Kachel-Pause benutzen."
     }
   ]
 }

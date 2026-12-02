@@ -1,3 +1,7 @@
+## v1.2.12: Live-Betrieb der Luna
+
+SmartCharge kann die bestehende Charge-Amps-Luna nun mit bestaetigten Aktionen `CA_LUNA_ENABLE` und `CA_LUNA_MAX_CURRENT` regeln. Die Standardinstallation bleibt absichtlich ohne Live-Freigabe. Details: `docs/RELEASE_1_2_12.md`. **Bei Offline kann die Luna weiterladen, auch wenn Symcon auf 0 A plant.** Hardwareseitige Absicherung bleibt zwingend.
+
 # Luna SmartCharge für IP-Symcon – v1.2.11 (Build 17)
 
 **Neu in v1.2.11:** Stabile Ladesitzungen über Luna-Cloud-Ausfälle, Zuordnung von Cloud-Session-IDs, Nachtragen plausibler Energiezähler-Differenzen, vorsichtige Absteck-Erkennung (180 Sekunden und zwei neue RAW-Polls) sowie sichtbare Offline- und Abgleichanzeigen. Der bisherige Ladestand und die Fahrt-/SoC-Angaben bleiben erhalten. Details und Grenzen: `docs/RELEASE_1_2_11.md`.

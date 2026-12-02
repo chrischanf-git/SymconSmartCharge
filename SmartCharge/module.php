@@ -73,7 +73,7 @@ class LunaSmartCharge extends IPSModule
         $this->RegisterVariableFloat('ChargeEnergy', 'AC-Energie seit Anstecken (kWh)', '', 60);
         $this->RegisterVariableInteger('TargetCurrent', 'SmartCharge Sollstrom (A)', '', 70);
         $this->RegisterVariableString('Reason', 'Regelentscheidung', '', 80);
-        $this->RegisterVariableBoolean('Simulation', 'Simulationsbetrieb', '~Switch', 90);
+        $this->RegisterVariableBoolean('Simulation', 'Live aus / Simulation aktiv', '~Switch', 90);
         $this->RegisterVariableString('DataQuality', 'Datenqualitaet', '', 100);
         $this->RegisterVariableString('EnergyManagerStatus', 'Energiemanager Prognose Status', '', 110);
         $this->RegisterVariableFloat('EnergyManagerEvKwh', 'Energiemanager PV-Ladeenergie bis Abfahrt (kWh)', '', 120);
@@ -83,6 +83,8 @@ class LunaSmartCharge extends IPSModule
         $this->RegisterVariableString('EnergyManagerSnapshot', 'SEM Forecast ID', '', 160);
         $this->RegisterVariableString('ActiveApiSession', 'Charge Amps Session-ID', '', 170);
         $this->RegisterVariableString('SessionSyncStatus', 'Ladesitzung: Verbindungsabgleich', '', 180);
+        $this->RegisterVariableString('LiveControlStatus', 'Wallboxsteuerung: Status', '', 190);
+        $this->RegisterVariableString('LastWallboxCommand', 'Letzter Wallboxbefehl', '', 200);
         $this->EnableAction('Mode');
         $this->EnableAction('Paused');
         // HTML-SDK Typ 1 (ab Symcon 7.1). Die benannte Konstante gibt es erst in neueren Versionen.
@@ -102,6 +104,8 @@ class LunaSmartCharge extends IPSModule
         $this->RegisterVariableString('EnergyManagerSnapshot', 'SEM Forecast ID', '', 160);
         $this->RegisterVariableString('ActiveApiSession', 'Charge Amps Session-ID', '', 170);
         $this->RegisterVariableString('SessionSyncStatus', 'Ladesitzung: Verbindungsabgleich', '', 180);
+        $this->RegisterVariableString('LiveControlStatus', 'Wallboxsteuerung: Status', '', 190);
+        $this->RegisterVariableString('LastWallboxCommand', 'Letzter Wallboxbefehl', '', 200);
         $this->SetTimerInterval('Tick', 60000);
         // Keine Netzabfrage; nur bereits gespeicherte Symcon-Variablen.
         $this->Tick();
@@ -239,6 +243,9 @@ class LunaSmartCharge extends IPSModule
                 $state['departure'] = self::autoDepartureTs($now, (string)($state['departureTime'] ?? '07:30'));
             }
             $d = $this->inputData($now);
+            // For a live start/increase, require two DISTINCT fresh Charge-Amps polls.
+            // Calling the UI twice against the same snapshot must not re-arm after offline.
+            $this->updateLiveHealthyPolls($state, $d);
             // Stable physical plug session across cloud outages / API reboots.
             // Never infer unplugging from stale status, Faulted or one Available.
             $d['capacityKwh'] = $this->capacity();
@@ -266,6 +273,12 @@ class LunaSmartCharge extends IPSModule
             $planning = $this->planningContext($now, (int)$state['departure']);
             $cfg = $this->regulatorConfig();
             $decision = LunaChargeRegulator::decide($state, $d, $cfg, $planning['selectedKwh'], $now);
+            // In live mode the tighter grid/charger freshness checks are mandatory.
+            // A stale mandatory feed cannot keep a previous nonzero setpoint alive.
+            if ($this->mayLive() && !$d['controlFresh'] && (int)$decision['amps'] > 0) {
+                $decision['amps'] = 0;
+                $decision['reason'] = 'LIVE: Messwerte fuer Regelung zu alt; Ladung wird gestoppt, sofern Luna erreichbar';
+            }
             // Stoppen duerfen wir immer; nach normalem PV-Stop 3 Minuten Ruhe.
             $lastSwitch = (int)($state['lastSwitchTs'] ?? 0);
             if ($state['mode'] === 'smart' && !$decision['urgent'] && $lastSwitch > 0
@@ -394,7 +407,7 @@ class LunaSmartCharge extends IPSModule
         $meta = IPS_GetVariable($id);
         $age = max(0, $now - (int)($meta['VariableUpdated'] ?? 0));
         $v = GetValue($id);
-        if (!is_numeric($v)) return [null, false, $age];
+        if (!is_numeric($v) || !is_finite((float)$v)) return [null, false, $age];
         return [(float)$v, $age <= $maxAge, $age];
     }
 
@@ -414,7 +427,8 @@ class LunaSmartCharge extends IPSModule
         $cpAge = $cpId ? $now - (int)(IPS_GetVariable($cpId)['VariableUpdated'] ?? 0) : PHP_INT_MAX;
         $cloudOffline = in_array($cpStatus, ['offline', 'unavailable', 'disconnected', 'not connected'], true)
             && $cpAge >= 0 && $cpAge <= $age;
-        $fault = preg_match('/^(?:faulted|faultet|fault|error|fehler|stoerung|störung)(?:$|[\s:;()\-\/])/ui', $status) === 1;
+        $fault = preg_match('/^(?:faulted|faultet|fault|error|fehler|stoerung|störung)(?:$|[\s:;()\-\/])/ui', $status) === 1
+            || preg_match('/^(?:faulted|faultet|fault|error|fehler)(?:$|[\s:;()\-\/])/ui', $cpStatus) === 1;
         $connected = !$fault && in_array($status, ['connected', 'preparing', 'charging', 'suspendedev', 'suspendedevse', 'finishing'], true);
         $apiId = $this->id('CA_LUNA_SESSION_ID');
         $meterID = $this->id('CA_LUNA_TOTAL_KWH');
@@ -426,17 +440,27 @@ class LunaSmartCharge extends IPSModule
         $meterUpdated = $meterID ? (int)(IPS_GetVariable($meterID)['VariableUpdated'] ?? 0) : 0;
         $powerUpdated = $powerID ? (int)(IPS_GetVariable($powerID)['VariableUpdated'] ?? 0) : 0;
         $wallboxW = $powerID ? max(0, (float)GetValue($powerID) * 1000.0) : 0.0;
-        [$pv, $fpv] = $this->sensor($this->ReadPropertyInteger('PvPowerID'), $now, $age);
-        [$grid, $fgrid] = $this->sensor($this->ReadPropertyInteger('GridPowerID'), $now, $age);
-        [$batSoc, $fbatsoc] = $this->sensor($this->ReadPropertyInteger('BatterySocID'), $now, $age);
-        [$bat, $fbat] = $this->sensor($this->ReadPropertyInteger('BatteryPowerID'), $now, $age);
+        [$pv, $fpv, $pvAge] = $this->sensor($this->ReadPropertyInteger('PvPowerID'), $now, $age);
+        [$grid, $fgrid, $gridAge] = $this->sensor($this->ReadPropertyInteger('GridPowerID'), $now, $age);
+        [$batSoc, $fbatsoc, $socAge] = $this->sensor($this->ReadPropertyInteger('BatterySocID'), $now, $age);
+        [$bat, $fbat, $batAge] = $this->sensor($this->ReadPropertyInteger('BatteryPowerID'), $now, $age);
         [$house, $fhouse] = $this->sensor($this->ReadPropertyInteger('HousePowerID'), $now, $age);
         [$heat, $fheat] = $this->sensor($this->ReadPropertyInteger('HeatPumpPowerID'), $now, $age);
-        $chargerFresh = $rawAge >= 0 && $rawAge <= $age && $status !== '' && !$cloudOffline;
+        $chargerFresh = $rawAge >= 0 && $rawAge <= $age && $status !== ''
+            && $statusAge >= 0 && $statusAge <= $age && !$cloudOffline;
         // Zur Anzeige einer aktuellen Stoerung reicht auch eine frisch
         // aktualisierte Connector-Statusvariable. Ein veraltetes RAW bleibt
         // dabei fuer Ladebefehle/Leistungsregelung weiterhin UNGUELTIG.
-        $faultFresh = $fault && ($chargerFresh || ($statusAge >= 0 && $statusAge <= $age));
+        $faultFresh = $fault && ($chargerFresh || ($statusAge >= 0 && $statusAge <= $age)
+            || ($cpAge >= 0 && $cpAge <= $age));
+        // Software reaction limit only; not a substitute for electrical protection.
+        // The grid meter must be much fresher than the slowly updated storage meter.
+        $controlFresh = $chargerFresh && $fpv && $fgrid && $fbatsoc && $fbat
+            && $gridAge !== null && $gridAge <= 90
+            && $pvAge !== null && $pvAge <= 180
+            && $socAge !== null && $socAge <= 210
+            && $batAge !== null && $batAge <= 210
+            && $rawAge <= 210 && $statusAge <= 210;
         return [
             'connected' => $connected, 'chargerFresh' => $chargerFresh, 'chargerFault' => $fault,
             'chargerOffline' => !$chargerFresh || $cloudOffline, 'chargePointStatus' => $cpStatus,
@@ -454,6 +478,8 @@ class LunaSmartCharge extends IPSModule
             'batW' => $bat === null ? null : $bat * $this->ReadPropertyInteger('BatterySign'),
             'batSoc' => $batSoc, 'houseW' => $house, 'heatW' => $heat,
             'sensorsFresh' => $chargerFresh && $fpv && $fgrid && $fbatsoc && $fbat,
+            'controlFresh' => $controlFresh, 'gridAge' => $gridAge,
+            'pvAge' => $pvAge, 'batteryAge' => $batAge, 'statusAge' => $statusAge,
             'wpFresh' => $fheat, 'houseFresh' => $fhouse,
         ];
     }
@@ -635,61 +661,227 @@ class LunaSmartCharge extends IPSModule
         ];
     }
 
-    private function mayLive(): bool
+    /** Gründe für eine noch gesperrte produktive Wallboxsteuerung. */
+    private function liveGateIssues(): array
     {
-        return $this->ReadPropertyBoolean('LiveControl')
-            && $this->ReadPropertyBoolean('CurrentControlVerified')
-            && $this->ReadPropertyBoolean('HardwareProtectionConfirmed')
-            && $this->ReadPropertyBoolean('PhasesVerified')
-            && $this->ReadPropertyInteger('MaxGridImportW') > 0
-            && (!$this->ReadPropertyBoolean('EnergyManagerUseForPlanning')
-                || ($this->ReadPropertyBoolean('EnergyManagerControlVerified')
-                    && ($this->ReadPropertyInteger('EnergyManagerInstanceID') <= 0
-                        || $this->ReadPropertyBoolean('SEMControlVerified'))));
+        $issues = [];
+        if (!$this->ReadPropertyBoolean('LiveControl')) $issues[] = 'LiveControl in der Instanz noch ausgeschaltet';
+        if (!$this->ReadPropertyBoolean('CurrentControlVerified')) $issues[] = 'Ladestrom-Aktion an der Luna nicht geprueft';
+        if (!$this->ReadPropertyBoolean('HardwareProtectionConfirmed')) $issues[] = 'Unabhaengige Absicherung / Lastmanagement nicht bestaetigt';
+        if (!$this->ReadPropertyBoolean('PhasesVerified')) $issues[] = 'Aktive Phasen und Twingo-AC-Lader nicht bestaetigt';
+        $phases = $this->ReadPropertyInteger('Phases');
+        $maxA = $this->ReadPropertyInteger('MaxCurrentA');
+        $vehicleW = $this->ReadPropertyInteger('VehicleAcMaxW');
+        if (!in_array($phases, [1, 3], true)) $issues[] = 'Phasenzahl muss 1 oder 3 sein';
+        if ($maxA < 6 || $maxA > 16) $issues[] = 'MaxCurrentA muss zwischen 6 und 16 A liegen';
+        if ($vehicleW < 6 * 230 * $phases) $issues[] = 'Fahrzeugladeleistung liegt unter 6 A je eingestellter Phase';
+        if ($this->ReadPropertyInteger('MaxGridImportW') <= 0) $issues[] = 'MaxGridImportW muss begrenzt und konfiguriert sein';
+        if ($this->ReadPropertyBoolean('EnergyManagerUseForPlanning')) {
+            if (!$this->ReadPropertyBoolean('EnergyManagerControlVerified')) $issues[] = 'Energiemanager-Planung nicht freigegeben';
+            if ($this->ReadPropertyInteger('EnergyManagerInstanceID') > 0 && !$this->ReadPropertyBoolean('SEMControlVerified')) {
+                $issues[] = 'SEM-v1-Livefreigabe nicht bestaetigt';
+            }
+        }
+        return $issues;
     }
 
-    private function maybeSendCommand(array &$state, array $data, array $decision, int $now): void
+    private function mayLive(): bool
     {
-        if (!$this->mayLive() || !$data['chargerFresh'] || !$data['connected'] ||
-            !$data['enableID'] || !$data['currentID']) return;
+        return $this->liveGateIssues() === [];
+    }
+
+    /** Nur ein neuer, erfolgreicher RAW-Poll zaehlt als neue Live-Messung. */
+    private function updateLiveHealthyPolls(array &$state, array $data): void
+    {
+        if (empty($data['controlFresh']) || empty($data['connected']) || !empty($data['chargerFault'])) {
+            $state['healthyControlPolls'] = 0;
+            $state['lastHealthyRawTs'] = 0;
+            return;
+        }
+        $rawTs = (int)($data['rawUpdated'] ?? 0);
+        if ($rawTs > (int)($state['lastHealthyRawTs'] ?? 0)) {
+            $state['healthyControlPolls'] = min(3, (int)($state['healthyControlPolls'] ?? 0) + 1);
+            $state['lastHealthyRawTs'] = $rawTs;
+        }
+    }
+
+    /** A Symcon action must be assigned, not just a writable variable. */
+    private function actionAvailable(int $id): bool
+    {
+        if ($id <= 0 || !IPS_VariableExists($id)) return false;
+        $meta = IPS_GetVariable($id);
+        if (!array_key_exists('VariableCustomAction', $meta) && !array_key_exists('VariableAction', $meta)) {
+            // Fallback for older test doubles. Real Symcon returns these fields.
+            return true;
+        }
+        $custom = (int)($meta['VariableCustomAction'] ?? 0);
+        $standard = (int)($meta['VariableAction'] ?? 0);
+        return $custom > 1 || ($custom === 0 && $standard > 0);
+    }
+
+    /**
+     * Track command acknowledgement by a NEW Charge-Amps status poll, never
+     * by an optimistic local variable update alone. Stop remains prioritized.
+     */
+    private function reconcileLiveCommand(array &$state, array $d, int $now): void
+    {
+        $pending = $state['livePending'] ?? null;
+        if (!is_array($pending)) return;
+        $kind = (string)($pending['kind'] ?? '');
+        $value = (int)($pending['value'] ?? 0);
+        $rawTs = (int)($pending['rawTs'] ?? 0);
+        $sentTs = (int)($pending['sentTs'] ?? 0);
+        $observed = $kind === 'current'
+            ? (int)$d['chargerCurrent'] === $value
+            : (bool)$d['chargerEnable'] === ($kind === 'start');
+        if (!empty($d['chargerFresh']) && (int)$d['rawUpdated'] > $rawTs && $observed) {
+            $state['livePending'] = null;
+            $state['liveControlStatus'] = 'LIVE: Befehl ' . (string)($pending['text'] ?? $kind) . ' bestaetigt';
+            $state['lastCommandError'] = '';
+        } elseif ($now - $sentTs > 240) {
+            // An unconfirmed current/start must never result in blind repeat starts.
+            $state['livePending'] = null;
+            $msg = 'Befehl ' . (string)($pending['text'] ?? $kind) . ' nicht binnen 240 s durch einen neuen Luna-Poll bestaetigt';
+            $state['lastCommandError'] = $msg;
+            if ($kind !== 'stop') $state['liveCommandFault'] = $msg;
+            $state['liveControlStatus'] = 'LIVE: ' . $msg;
+            IPS_LogMessage('LunaSmartCharge', 'WARNUNG: ' . $msg);
+        }
+    }
+
+    private function maybeSendCommand(array &$state, array $d, array $decision, int $now): void
+    {
+        $state['liveControlStatus'] = '';
+        $issues = $this->liveGateIssues();
+        if ($issues !== []) {
+            $state['liveControlStatus'] = 'Simulation / gesperrt: ' . implode('; ', $issues);
+            // Disabling live does NOT mean a remote STOP command is possible or sent.
+            $state['livePending'] = null;
+            $state['healthyControlPolls'] = 0;
+            $state['lastHealthyRawTs'] = 0;
+            $state['liveCommandFault'] = '';
+            return;
+        }
+        $this->reconcileLiveCommand($state, $d, $now);
+        if (empty($d['chargerFresh']) || !empty($d['chargerFault']) || !empty($d['chargerOffline'])) {
+            $state['liveControlStatus'] = 'LIVE: Luna offline/gestoert; kein Cloudbefehl moeglich (Laden kann weiterlaufen)';
+            return;
+        }
+        if (empty($d['connected'])) {
+            $state['liveControlStatus'] = 'LIVE: kein Fahrzeug verbunden; warte auf einen sicheren Anschlussstatus';
+            return;
+        }
+        if (!$this->actionAvailable((int)$d['enableID'])) {
+            $state['liveControlStatus'] = 'LIVE GESPERRT: CA_LUNA_ENABLE hat keine aktive Symcon-Aktion';
+            return;
+        }
         $targetA = (int)$decision['amps'];
-        $isOn = (bool)$data['chargerEnable'];
-        $last = (int)$state['lastCommandTs'];
-        $minInterval = max(60, $this->ReadPropertyInteger('CommandIntervalS'));
-        // Sicherheits-Stopp darf nicht durch das regulaere 120-s-Befehlsintervall blockiert werden.
-        // Gegen Cloud-Flut wird Stopp dennoch auf mindestens 20 s begrenzt.
-        $effectiveInterval = ($targetA === 0 && $isOn) ? 20 : $minInterval;
-        if (($now - $last) < $effectiveInterval) return;
-        // Ohne verifizierte frische Sensorwerte wird NIE gestartet oder erhoeht.
-        if (!$data['sensorsFresh'] && $targetA > 0) return;
-        try {
-            if ($targetA === 0) {
-                if (!$isOn) return;
-                RequestAction((int)$data['enableID'], false);
-                $state['lastSwitchTs'] = $now;
-                $state['lastCommandTarget'] = 'stop';
-            } elseif (!$isOn) {
-                if ((int)$data['chargerCurrent'] !== $targetA) {
-                    RequestAction((int)$data['currentID'], $targetA);
-                    $state['lastCommandTarget'] = 'current=' . $targetA;
-                } else {
-                    RequestAction((int)$data['enableID'], true);
-                    $state['lastSwitchTs'] = $now;
-                    $state['lastCommandTarget'] = 'start';
-                }
-            } elseif ((int)$data['chargerCurrent'] !== $targetA) {
-                RequestAction((int)$data['currentID'], $targetA);
-                $state['lastCommandTarget'] = 'current=' . $targetA;
-            } else {
+        $maxA = min(16, $this->ReadPropertyInteger('MaxCurrentA'),
+            (int)floor($this->ReadPropertyInteger('VehicleAcMaxW') /
+                (230 * $this->ReadPropertyInteger('Phases'))));
+        if ($targetA !== 0 && ($targetA < 6 || $targetA > $maxA)) {
+            $state['liveControlStatus'] = 'LIVE GESPERRT: ungueltiger Soll-Ladestrom';
+            return;
+        }
+        // A stop only needs ENABLE; a missing current action must not inhibit
+        // an otherwise possible emergency pause/stop request.
+        if ($targetA > 0 && !$this->actionAvailable((int)$d['currentID'])) {
+            $state['liveControlStatus'] = 'LIVE GESPERRT: CA_LUNA_MAX_CURRENT hat keine aktive Symcon-Aktion';
+            return;
+        }
+        $isOn = (bool)$d['chargerEnable'];
+        $currentA = (int)$d['chargerCurrent'];
+        $pending = $state['livePending'] ?? null;
+        $fault = trim((string)($state['liveCommandFault'] ?? ''));
+        // A stop is permitted even if a previous current command is pending.
+        // Pausing always has priority over cloud-rate throttling of start/increase.
+        if ($targetA === 0) {
+            if (!$isOn) {
+                $state['liveControlStatus'] = 'LIVE: Ladefreigabe aus (Soll 0 A)';
                 return;
             }
+            if (is_array($pending) && ($pending['kind'] ?? '') === 'stop') {
+                $state['liveControlStatus'] = 'LIVE: Stoppbefehl gesendet, bestaetigende Luna-Messung ausstehend';
+                return;
+            }
+            if (($state['lastCommandTarget'] ?? '') === 'stop'
+                && $now - (int)($state['lastCommandTs'] ?? 0) < 20) {
+                $state['liveControlStatus'] = 'LIVE: Stopp-Wiederholung kurzzeitig gesperrt';
+                return;
+            }
+            $this->sendLiveCommand($state, $d, 'stop', false, $now);
+            return;
+        }
+        if ($fault !== '') {
+            $state['liveControlStatus'] = 'LIVE GESPERRT: ' . $fault . ' (LiveControl AUS/EIN zum erneuten Freigeben)';
+            return;
+        }
+        if (!$d['controlFresh']) {
+            $state['liveControlStatus'] = 'LIVE: Energiedaten zu alt; keine neue Ladefreigabe';
+            return;
+        }
+        // Two independent valid Charge-Amps polls after outage/restart.
+        // Decreasing current is allowed sooner, but starting/increasing is not.
+        $wantsReduction = $isOn && $currentA > $targetA && $currentA >= 6;
+        if (!$wantsReduction && (int)($state['healthyControlPolls'] ?? 0) < 2) {
+            $state['liveControlStatus'] = 'LIVE: sichere Messwerte werden mit zweitem Luna-Poll bestaetigt';
+            return;
+        }
+        if (is_array($pending)) {
+            $state['liveControlStatus'] = 'LIVE: ' . (string)($pending['text'] ?? 'Befehl') . ' - Statusbestaetigung ausstehend';
+            return;
+        }
+        $needsCurrent = $currentA !== $targetA;
+        if (!$needsCurrent && $isOn) {
+            $state['liveControlStatus'] = 'LIVE: Regler aktiv, Luna auf ' . $targetA . ' A';
+            return;
+        }
+        $last = (int)($state['lastCommandTs'] ?? 0);
+        $interval = max(60, $this->ReadPropertyInteger('CommandIntervalS'));
+        // Reduce charging current earlier to react to load/PV change.
+        if ($wantsReduction) $interval = min($interval, 20);
+        if ($now - $last < $interval) {
+            $state['liveControlStatus'] = 'LIVE: Cloud-Befehlspause; Soll ' . $targetA . ' A';
+            return;
+        }
+        if ($needsCurrent) {
+            // Set the current first. The charging enable may only follow a
+            // separate, newer RAW status poll showing the requested current.
+            $this->sendLiveCommand($state, $d, 'current', $targetA, $now);
+            return;
+        }
+        if (!$isOn) {
+            $this->sendLiveCommand($state, $d, 'start', true, $now);
+        }
+    }
+
+    private function sendLiveCommand(array &$state, array $d, string $kind, $value, int $now): void
+    {
+        $text = $kind === 'current' ? 'Ladestrom ' . (int)$value . ' A'
+            : ($kind === 'stop' ? 'Laden stoppen' : 'Laden freigeben');
+        $id = $kind === 'current' ? (int)$d['currentID'] : (int)$d['enableID'];
+        try {
+            // RequestAction invokes the user-installed CA_LUNA_* action script,
+            // not a local SetValue and not a second cloud client.
+            $ok = RequestAction($id, $value);
+            if ($ok === false) throw new RuntimeException('RequestAction lieferte FALSE');
+            $state['livePending'] = [
+                'kind' => $kind, 'value' => $kind === 'current' ? (int)$value : (int)(bool)$value,
+                'text' => $text, 'sentTs' => $now, 'rawTs' => (int)$d['rawUpdated'],
+            ];
             $state['lastCommandTs'] = $now;
+            $state['lastCommandTarget'] = $kind === 'current' ? 'current=' . (int)$value : $kind;
             $state['lastCommandError'] = '';
-            IPS_LogMessage('LunaSmartCharge', 'Befehl: ' . $state['lastCommandTarget'] . ' | ' . $state['reason']);
+            $state['liveControlStatus'] = 'LIVE: ' . $text . ' an Luna gesendet; Bestaetigung ausstehend';
+            if ($kind === 'start' || $kind === 'stop') $state['lastSwitchTs'] = $now;
+            IPS_LogMessage('LunaSmartCharge', $text . ' | ' . (string)($state['reason'] ?? ''));
         } catch (Throwable $e) {
+            $message = substr($e->getMessage(), 0, 250);
             $state['lastCommandTs'] = $now;
-            $state['lastCommandError'] = $e->getMessage();
-            IPS_LogMessage('LunaSmartCharge', 'Aktion fehlgeschlagen: ' . $e->getMessage());
+            $state['lastCommandError'] = $message;
+            $state['liveControlStatus'] = 'LIVE: Aktion fehlgeschlagen: ' . $message;
+            if ($kind !== 'stop') $state['liveCommandFault'] = 'Letzter Befehl fehlgeschlagen: ' . $message;
+            IPS_LogMessage('LunaSmartCharge', 'WARNUNG: ' . $text . ' fehlgeschlagen: ' . $message);
         }
     }
 
@@ -707,6 +899,9 @@ class LunaSmartCharge extends IPSModule
         $this->writeIfChanged('TargetCurrent', (int)$decision['amps']);
         $this->writeIfChanged('Reason', (string)$decision['reason']);
         $this->writeIfChanged('Simulation', !$this->mayLive());
+        $this->writeIfChanged('LiveControlStatus', (string)($state['liveControlStatus'] ?? 'Nicht initialisiert'));
+        $this->writeIfChanged('LastWallboxCommand', (string)($state['lastCommandTarget'] ?? '-') .
+            ' | ' . ((int)($state['lastCommandTs'] ?? 0) > 0 ? date('d.m. H:i:s', (int)$state['lastCommandTs']) : 'noch keiner'));
         $sync = (string)($state['sessionSync'] ?? 'ok');
         $this->writeIfChanged('DataQuality', $est['quality'] . ($d['sensorsFresh'] ? '' : ' | Energiedaten nicht aktuell') .
             ($sync === 'ok' ? '' : ' | Sitzung: ' . $sync));
@@ -784,6 +979,11 @@ class LunaSmartCharge extends IPSModule
         $displayEstimate = $this->displayEstimate($state, $decision['estimate']);
         return [
             'now' => $now, 'isDemo' => false, 'isLive' => $this->mayLive(),
+            'liveStatus' => (string)($state['liveControlStatus'] ?? 'Noch kein Regelzyklus'),
+            'liveGateIssues' => $this->liveGateIssues(),
+            'liveHealthyPolls' => (int)($state['healthyControlPolls'] ?? 0),
+            'livePending' => $state['livePending'] ?? null,
+            'liveCommandFault' => (string)($state['liveCommandFault'] ?? ''),
             'connected' => $d['connected'], 'chargerFresh' => $d['chargerFresh'],
             'chargerOffline' => $d['chargerOffline'], 'chargePointStatus' => $d['chargePointStatus'],
             'chargerFault' => $d['chargerFault'], 'chargerFaultFresh' => $d['chargerFaultFresh'],
@@ -823,6 +1023,9 @@ class LunaSmartCharge extends IPSModule
             'batterySoc' => $d['batSoc'], 'houseW' => $d['houseW'], 'heatPumpW' => $d['heatW'],
             'wallboxW' => $d['wallboxW'], 'chargerCurrent' => $d['chargerCurrent'],
             'lastCommandError' => $state['lastCommandError'],
+            'lastCommandTarget' => $state['lastCommandTarget'] ?? '',
+            'lastCommandTs' => (int)($state['lastCommandTs'] ?? 0),
+            'controlFresh' => $d['controlFresh'], 'gridAge' => $d['gridAge'],
             'learningCapacityKwh' => $this->capacity()
         ];
     }
