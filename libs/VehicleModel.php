@@ -17,6 +17,7 @@ final class LunaVehicleModel
             'learned' => ['consumption' => 14.5, 'efficiency' => 0.91, 'drivingSamples' => 0, 'efficiencySamples' => 0],
             'targetCurrent' => 0, 'reason' => 'Noch keine Daten', 'lastCommandTs' => 0,
             'lastSwitchTs' => 0, 'lastCommandTarget' => null, 'lastCommandError' => '',
+            'lastStopOrigin' => null, 'resumeRequestedAt' => 0,
             'lastDecision' => '', 'surplusEmaW' => null, 'surplusPositiveTicks' => 0,
             'healthyControlPolls' => 0, 'lastHealthyRawTs' => 0,
             'livePending' => null, 'liveCommandFault' => '',

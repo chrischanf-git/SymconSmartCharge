@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * SmartCharge 1.2.12 LIVE control regression tests.
+ * SmartCharge 1.2.13 LIVE control regression tests.
  * Commands are recorded in-memory; never calls a Charge Amps API.
  */
 $GLOBALS['TC_VALUES'] = [];

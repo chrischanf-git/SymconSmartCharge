@@ -1,4 +1,4 @@
-"""SmartCharge 1.2.12 UI: real requestAction wiring and live feedback, no hardware."""
+"""SmartCharge 1.2.13 UI: real requestAction wiring and live feedback, no hardware."""
 from pathlib import Path
 import json, re, subprocess
 from playwright.sync_api import sync_playwright

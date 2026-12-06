@@ -1,6 +1,6 @@
 <?php
 /**
- * SmartCharge v1.2.12 – readonly offline package integrity test.
+ * SmartCharge v1.2.13 – readonly offline package integrity test.
  * Usage from the repo root: php tests/test_package_integrity.php
  */
 declare(strict_types=1);
@@ -25,12 +25,12 @@ $lib = json_decode((string)file_get_contents($root . '/library.json'), true, 512
 $form = json_decode((string)file_get_contents($root . '/SmartCharge/form.json'), true, 512, JSON_THROW_ON_ERROR);
 $mod = json_decode((string)file_get_contents($root . '/SmartCharge/module.json'), true, 512, JSON_THROW_ON_ERROR);
 $dashboard = json_decode((string)file_get_contents($root . '/Dashboard/module.json'), true, 512, JSON_THROW_ON_ERROR);
-if ($lib['version'] !== '1.2.12' || $lib['build'] !== 18) throw new RuntimeException('Falsche library.json-Version.');
+if ($lib['version'] !== '1.2.13' || $lib['build'] !== 19) throw new RuntimeException('Falsche library.json-Version.');
 if ($mod['id'] !== '{0F06F87B-A351-4B29-98A1-6DADE5C75CE0}') throw new RuntimeException('Falsche Controller-GUID.');
 if ($dashboard['id'] !== '{D2D548B2-763E-4F72-B36F-C8499DB7C21A}') throw new RuntimeException('Falsche Dashboard-GUID.');
-if (!str_contains($form['elements'][0]['caption'] ?? '', 'v1.2.12')) throw new RuntimeException('Instanzversion passt nicht.');
+if (!str_contains($form['elements'][0]['caption'] ?? '', 'v1.2.13')) throw new RuntimeException('Instanzversion passt nicht.');
 $html = (string)file_get_contents($root . '/SmartCharge/module.html');
-if (!str_contains($html, 'UI v1.2.12') || !str_contains($html, 'id="hero-card"')) throw new RuntimeException('Smartphone-UI oder Versionslabel fehlt.');
+if (!str_contains($html, 'UI v1.2.13') || !str_contains($html, 'id="hero-card"')) throw new RuntimeException('Smartphone-UI oder Versionslabel fehlt.');
 if (!str_contains($html, 'design-scope-local') || !str_contains($html, 'LunaSmartCharge:deviceDesign:v1:instance:')) throw new RuntimeException('Lokale Design-Einstellungen fehlen.');
 if (!str_contains($html, 'id="session-cloud-alert"')) throw new RuntimeException('Offline-Hinweis fehlt.');
 if (!str_contains($html, 'id="charger-alert"') || !str_contains($html, 'Wallbox-Störung')) throw new RuntimeException('Faulted-Warnung in Smartphone-UI fehlt.');
@@ -60,4 +60,4 @@ foreach ($methods as $class=>$names) {
         if (!method_exists($class, $method)) throw new RuntimeException('Methode fehlt: ' . $class . '::' . $method);
     }
 }
-echo 'OK: SmartCharge v1.2.12, alle Dateien, Bibliotheken, Methoden, GUIDs, UI und Modulstruktur.' . PHP_EOL;
+echo 'OK: SmartCharge v1.2.13, alle Dateien, Bibliotheken, Methoden, GUIDs, UI und Modulstruktur.' . PHP_EOL;

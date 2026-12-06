@@ -1,3 +1,15 @@
+## v1.2.13 (Build 19): Manuelles Fortsetzen repariert
+
+**Problem in v1.2.12:** Nach manueller Pause behandelte der Regler den STOP wie eine automatische PV-Pause (3 Minuten) und blockierte anschließend auch einen expliziten Start wegen der regulären Cloud-Befehlspause (meist 120 Sekunden). Der Klick auf „Ladung fortsetzen“ änderte deshalb lediglich `Paused=false`; der eigentliche `RequestAction(CA_LUNA_ENABLE, true)` blieb zunächst aus.
+
+**Abhilfe:** Die Herkunft des STOP wird festgehalten. Ein manuelles Fortsetzen darf die Sperrzeiten des vorherigen *manuellen* STOP überspringen, jedoch nur nach Bestätigung eines neuen Luna-RAW-Polls und weiterhin mit frischen Sensordaten, gültigem Ladebudget, Mindeststrom, ausreichender PV-Leistung im Smart-Modus und sämtlichen Live-Sicherheitsfreigaben. Falls ein anderer Sollstrom nötig ist, wird zuerst `CA_LUNA_MAX_CURRENT` gesetzt und durch einen neuen RAW-Poll bestätigt. Erst danach wird `CA_LUNA_ENABLE=true` angefordert. Ein unbeantworteter STOP, `Faulted`, Offline und `Available` erlauben keine vorzeitige Ladefreigabe.
+
+**Unterschied der Modi:** „Jetzt laden“ kann bei freigegebenen, aktuellen Daten unmittelbar nach der STOP-Bestätigung weiterladen; „Smart laden“ nur bei ausreichend Überschuss oder durch die bestehende Abfahrts-Priorisierung. Bei fehlendem PV-Überschuss zeigt `LiveControlStatus` den Grund an, statt ein tatsächliches Fortsetzen vorzutäuschen.
+
+Siehe `docs/RELEASE_1_2_13.md` und das nur lesende `docs/Diagnose_Manuelles_Fortsetzen_NUR_LESEN.php`. Vor einer Aktualisierung bei laufender Ladung den sicheren aktuellen Wallboxzustand prüfen. **Instanz 14264 nicht löschen; der Updatevorgang verändert die gespeicherten Fahrzeugdaten nicht.**
+
+---
+
 ## v1.2.12: Live-Betrieb der Luna
 
 SmartCharge kann die bestehende Charge-Amps-Luna nun mit bestaetigten Aktionen `CA_LUNA_ENABLE` und `CA_LUNA_MAX_CURRENT` regeln. Die Standardinstallation bleibt absichtlich ohne Live-Freigabe. Details: `docs/RELEASE_1_2_12.md`. **Bei Offline kann die Luna weiterladen, auch wenn Symcon auf 0 A plant.** Hardwareseitige Absicherung bleibt zwingend.

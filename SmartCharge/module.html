@@ -187,7 +187,7 @@ __LUNA_IMAGE_VISIBILITY__
 :root{--panel:var(--surface);--panel-soft:var(--surface2);--panel-dark:var(--bg);--stroke:var(--line);--subtle:var(--muted);--gap:var(--card-gap)}
 
 
-/* v1.2.12 – lokal speicherbare Gestaltung; alle Werte bleiben auf das Gerät beschränkt. */
+/* v1.2.13 – lokal speicherbare Gestaltung; alle Werte bleiben auf das Gerät beschränkt. */
 .design-scope{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:13px 0}
 .design-scope label{min-width:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--stroke);border-radius:11px;min-height:48px;padding:6px 8px;font-size:12px;font-weight:700;text-align:center;background:var(--panel-dark)}
 .design-scope label:has(input:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--panel-soft)}
@@ -230,7 +230,7 @@ __LUNA_IMAGE_VISIBILITY__
 @media(max-width:350px){.design-color-grid,.design-control-grid{grid-template-columns:1fr}.design-scope label{font-size:11px}}
 
 
-/* v1.2.12 – cloud-outage & verified session continuity */
+/* v1.2.13 – cloud-outage & verified session continuity */
 .session-cloud-alert{border:1px solid #a98346;background:rgba(148,110,45,.17);border-radius:12px;padding:12px 13px;margin:10px 0 12px;color:var(--text);font-size:12px;line-height:1.5}
 .session-cloud-alert strong{display:block;font-weight:780;color:#edbf72;margin-bottom:4px}
 .session-cloud-alert[hidden],.session-snapshot[hidden]{display:none!important}
@@ -309,7 +309,7 @@ __LUNA_IMAGE_VISIBILITY__
 <section class="card card-pad"><div class="row"><h2 class="section-title">Ladesteuerung</h2><span class="section-sub" id="data-quality-label">--</span></div>
 <button class="outline-button" id="pause-live" style="width:100%;min-height:48px" type="button">Laden pausieren</button>
 <p class="note" id="controller-status" aria-live="polite">Wallboxsteuerung: Status wird geladen.</p><p class="note" id="controller-pending"></p><p class="note" id="controller-error"></p><p class="note">Live-Freigabe und technische Schutzprüfung erfolgen in der Instanzkonfiguration. Bei Luna-Offline kann die Ladung trotz fehlender Cloud-Steuerung weiterlaufen.</p>
-<p class="note">UI v1.2.12 · Smartphone mit Live-Daten.</p>
+<p class="note">UI v1.2.13 · Smartphone mit Live-Daten.</p>
 </section>
 <button class="big-row" id="settings-entry" type="button"><span class="row-icon"><svg class="svg sm" viewbox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"></path></svg></span> Einstellungen &amp; Design <svg class="svg chevron sm" viewbox="0 0 24 24"><path d="m9 5 7 7-7 7"></path></svg></button>
 </section>
@@ -335,7 +335,7 @@ __LUNA_IMAGE_VISIBILITY__
 
 
 
-<section class="card card-pad" id="design-panel"><div class="row"><h2 class="section-title">Optik &amp; Design</h2><span class="section-sub">UI v1.2.12</span></div>
+<section class="card card-pad" id="design-panel"><div class="row"><h2 class="section-title">Optik &amp; Design</h2><span class="section-sub">UI v1.2.13</span></div>
 <p class="design-help">Das Standarddesign wird in der Symcon-Instanz festgelegt. Hier kannst du das Aussehen <strong>nur für diesen Browser / diese App</strong> anpassen. Ladedaten und Steuerung bleiben für alle Geräte gleich.</p>
 <div class="design-scope" role="group" aria-label="Speicherort für das Design">
 <label for="design-scope-global"><input id="design-scope-global" type="radio" name="design-scope" value="global" checked> Standarddesign</label>
@@ -951,7 +951,15 @@ __LUNA_IMAGE_VISIBILITY__
     document.querySelectorAll('[data-open]').forEach(btn=>btn.addEventListener('click',()=>openDialog(btn.dataset.open==='add'?'manual':btn.dataset.open)));
     $('mode-smart').addEventListener('click',()=>{if(send('mode',{value:'smart'})){state.mode='smart';render();}});
     $('mode-now').addEventListener('click',()=>{if(send('mode',{value:'now'})){state.mode='now';render();}});
-    $('pause-live').addEventListener('click',()=>{if(!state.isLive)toast('Live-Steuerung aus: Die Luna wird dadurch NICHT angehalten.');if(send('pause',{value:!state.paused})){state.paused=!state.paused;render();}});
+    $('pause-live').addEventListener('click',()=>{
+      const resume=!!state.paused;
+      if(send('pause',{value:!state.paused})){
+        state.paused=!state.paused;render();
+        if(!state.isLive)toast('Simulation: Die Luna wird nicht ferngesteuert.');
+        else if(resume)toast('Fortsetzen angefordert. Freigabe nach Luna-/Sicherheitsprüfung; Smart wartet ggf. auf PV.');
+        else toast('Pause angefordert. Bestätigung über Luna-Status prüfen.');
+      }
+    });
     $('dialog-close').addEventListener('click',closeDialog);
     $('cancel-charge').addEventListener('click',closeDialog);
     $('model-close').addEventListener('click',closeDialog);

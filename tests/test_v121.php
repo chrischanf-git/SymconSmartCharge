@@ -30,7 +30,7 @@ foreach ([$dashboardForm, $mainForm] as $f) {
     foreach (['UiMode','UiTileColor','UiBgColor','UiSurfaceColor'] as $name)
         if (!str_contains($asJson, $name)) throw new RuntimeException('Missing config control ' . $name);
 }
-$future = strtotime('2026-12-04 09:00:00');
+$future = strtotime('tomorrow 09:00:00'); // timeless test: tomorrow is valid any day
 $main->RequestAction('UI',json_encode(['action'=>'trip','data'=>['departure'=>$future, 'departureAuto'=>false]]));
 $state=json_decode($main->attrs['State'],true);
 if ($state['departureAuto'] || $state['departure'] !== $future) throw new RuntimeException('Manual departure overwritten');

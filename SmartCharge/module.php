@@ -178,10 +178,10 @@ class LunaSmartCharge extends IPSModule
                 $state['mode'] = $value;
                 break;
             case 'Paused':
-                $state['paused'] = (bool)$Value;
+                $this->setUserPause($state, (bool)$Value, time());
                 break;
             case 'pause':
-                $state['paused'] = (bool)($p['value'] ?? true);
+                $this->setUserPause($state, (bool)($p['value'] ?? true), time());
                 break;
             case 'skip':
                 if ($state['active'] !== null) {
@@ -226,6 +226,30 @@ class LunaSmartCharge extends IPSModule
         $this->saveState($state);
         } finally { IPS_SemaphoreLeave($sem); }
         $this->Tick();
+    }
+
+    /**
+     * A manual resume is a new operator request, NOT an automatic PV restart.
+     * It must still pass all live/connection, sensor, amp and RAW-ack gates.
+     */
+    private function setUserPause(array &$state, bool $pause, int $now): void
+    {
+        $wasPaused = (bool)($state['paused'] ?? false);
+        $state['paused'] = $pause;
+        if ($pause) {
+            $state['resumeRequestedAt'] = 0;
+            return;
+        }
+        if ($wasPaused) {
+            $state['resumeRequestedAt'] = $now;
+            // Legacy state migration: older builds did not record whether the
+            // last STOP came from the user's Pause button. Without this, the
+            // automatic PV anti-cycling timer could block a manual resume.
+            if (($state['lastCommandTarget'] ?? '') === 'stop'
+                && !isset($state['lastStopOrigin'])) {
+                $state['lastStopOrigin'] = 'manual';
+            }
+        }
     }
 
     /** Haupttakt: liest nur Symcon-RAM, 1x/60s, 0 Cloud-GETs. */
@@ -279,9 +303,12 @@ class LunaSmartCharge extends IPSModule
                 $decision['amps'] = 0;
                 $decision['reason'] = 'LIVE: Messwerte fuer Regelung zu alt; Ladung wird gestoppt, sofern Luna erreichbar';
             }
-            // Stoppen duerfen wir immer; nach normalem PV-Stop 3 Minuten Ruhe.
+            // The 3-minute anti-cycling hold applies to AUTOMATIC PV pauses,
+            // never to an explicitly resumed MANUAL pause. A manual resume
+            // still obeys PV availability, amp limits and all live safety gates.
             $lastSwitch = (int)($state['lastSwitchTs'] ?? 0);
-            if ($state['mode'] === 'smart' && !$decision['urgent'] && $lastSwitch > 0
+            $autoStop = (string)($state['lastStopOrigin'] ?? '') !== 'manual';
+            if ($state['mode'] === 'smart' && !$decision['urgent'] && $autoStop && $lastSwitch > 0
                 && ($now - $lastSwitch) < 180
                 && ($state['lastCommandTarget'] ?? '') === 'stop'
                 && $decision['amps'] > 0) {
@@ -754,6 +781,7 @@ class LunaSmartCharge extends IPSModule
         $state['liveControlStatus'] = '';
         $issues = $this->liveGateIssues();
         if ($issues !== []) {
+            $state['resumeRequestedAt'] = 0;
             $state['liveControlStatus'] = 'Simulation / gesperrt: ' . implode('; ', $issues);
             // Disabling live does NOT mean a remote STOP command is possible or sent.
             $state['livePending'] = null;
@@ -791,13 +819,24 @@ class LunaSmartCharge extends IPSModule
         }
         $isOn = (bool)$d['chargerEnable'];
         $currentA = (int)$d['chargerCurrent'];
+        // A single, time-limited operator resume may bypass the *previous*
+        // STOP's command interval. It never bypasses RAW polling, pending
+        // acknowledgements, connector status or measured import limits.
+        $resumeAt = (int)($state['resumeRequestedAt'] ?? 0);
+        $resumeRequested = !(bool)$state['paused'] && $resumeAt > 0
+            && $resumeAt <= $now && ($now - $resumeAt) <= 600;
+        if (!$resumeRequested && $resumeAt > 0) {
+            $state['resumeRequestedAt'] = 0;
+        }
         $pending = $state['livePending'] ?? null;
         $fault = trim((string)($state['liveCommandFault'] ?? ''));
         // A stop is permitted even if a previous current command is pending.
         // Pausing always has priority over cloud-rate throttling of start/increase.
         if ($targetA === 0) {
             if (!$isOn) {
-                $state['liveControlStatus'] = 'LIVE: Ladefreigabe aus (Soll 0 A)';
+                $state['liveControlStatus'] = $resumeRequested
+                    ? 'LIVE: Fortsetzen angefordert, aber noch keine Freigabe: ' . (string)$decision['reason']
+                    : 'LIVE: Ladefreigabe aus (Soll 0 A)';
                 return;
             }
             if (is_array($pending) && ($pending['kind'] ?? '') === 'stop') {
@@ -833,6 +872,7 @@ class LunaSmartCharge extends IPSModule
         }
         $needsCurrent = $currentA !== $targetA;
         if (!$needsCurrent && $isOn) {
+            $state['resumeRequestedAt'] = 0;
             $state['liveControlStatus'] = 'LIVE: Regler aktiv, Luna auf ' . $targetA . ' A';
             return;
         }
@@ -840,7 +880,7 @@ class LunaSmartCharge extends IPSModule
         $interval = max(60, $this->ReadPropertyInteger('CommandIntervalS'));
         // Reduce charging current earlier to react to load/PV change.
         if ($wantsReduction) $interval = min($interval, 20);
-        if ($now - $last < $interval) {
+        if ($now - $last < $interval && !$resumeRequested) {
             $state['liveControlStatus'] = 'LIVE: Cloud-Befehlspause; Soll ' . $targetA . ' A';
             return;
         }
@@ -871,6 +911,12 @@ class LunaSmartCharge extends IPSModule
             ];
             $state['lastCommandTs'] = $now;
             $state['lastCommandTarget'] = $kind === 'current' ? 'current=' . (int)$value : $kind;
+            if ($kind === 'stop') {
+                $state['lastStopOrigin'] = !empty($state['paused']) ? 'manual' : 'automatic';
+                // An automatic safety or PV stop cancels a previous resume wish.
+                if (empty($state['paused'])) $state['resumeRequestedAt'] = 0;
+            }
+            if ($kind === 'start') $state['resumeRequestedAt'] = 0;
             $state['lastCommandError'] = '';
             $state['liveControlStatus'] = 'LIVE: ' . $text . ' an Luna gesendet; Bestaetigung ausstehend';
             if ($kind === 'start' || $kind === 'stop') $state['lastSwitchTs'] = $now;

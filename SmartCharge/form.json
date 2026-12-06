@@ -2,7 +2,7 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "Luna SmartCharge v1.2.12 - Echte Wallboxsteuerung via Symcon-Aktionsskript; Freigabe und Diagnose unter LIVE-STEUERUNG."
+      "caption": "Luna SmartCharge v1.2.13 - Pause/Fortsetzen: manuelle Wiederaufnahme mit sicherer ENABLE-Aktion; Live-Status unter Details."
     },
     {
       "type": "NumberSpinner",
