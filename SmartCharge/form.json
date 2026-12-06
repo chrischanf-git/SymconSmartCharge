@@ -2,7 +2,7 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "Luna SmartCharge v1.2.13 - Pause/Fortsetzen: manuelle Wiederaufnahme mit sicherer ENABLE-Aktion; Live-Status unter Details."
+      "caption": "Luna SmartCharge v1.2.14 - SEM-v1-Instanz jetzt direkt im Objektbaum auswaehlbar; Live-Steuerung unveraendert."
     },
     {
       "type": "NumberSpinner",
@@ -198,10 +198,14 @@
           "caption": "SEM-v1 liest nur bereits berechnete Prognosen mit SEM_GetForecast. Keine neue Abfrage bei UI/Dashboard; nur einmal je Controller-Takt. Ohne Anbindung gilt DWD."
         },
         {
-          "type": "NumberSpinner",
+          "type": "SelectInstance",
           "name": "EnergyManagerInstanceID",
-          "caption": "SEM-v1: Energiemanager Instanz-ID (0 = nicht verbunden)",
-          "minimum": 0
+          "caption": "SEM-v1: Energiemanager-Instanz auswaehlen (optional)",
+          "width": "370px"
+        },
+        {
+          "type": "Label",
+          "caption": "Instanz aus dem Objektbaum waehlen; nicht die SmartCharge-Instanz. Wenn der Energiemanager noch nicht installiert ist, Auswahl leer (ID 0) lassen. Es werden alle Instanzen angezeigt."
         },
         {
           "type": "ValidationTextBox",
