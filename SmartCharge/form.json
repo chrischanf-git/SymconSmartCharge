@@ -2,7 +2,7 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "Luna SmartCharge v1.2.14 - SEM-v1-Instanz jetzt direkt im Objektbaum auswaehlbar; Live-Steuerung unveraendert."
+      "caption": "Luna SmartCharge v1.2.15 - Vollladung nach 15 Minuten bei 100 % automatisch dokumentieren; alle bisherigen Steuerungsfunktionen bleiben erhalten."
     },
     {
       "type": "NumberSpinner",
@@ -294,7 +294,7 @@
       "items": [
         {
           "type": "Label",
-          "caption": "Cloud-Ausfall beendet keine Ladung. Session-ID und Energiewert bleiben erhalten. Eine neue API-Messung ergaenzt die seitdem geladenen kWh; bei unklaren Zaehlern wird keine Energie geraten."
+          "caption": "Cloud-Ausfall beendet keine Ladung. Neu: Bei Schaetz-SoC >=99,5 %, bestaetigtem Ladeende und 15 Minuten ohne Ladestrom wird End-SoC 100 % automatisch als ABGELEITETER Wert erfasst. Kein direkter Fahrzeug-Messwert; bei Abstecken wird die Ladesitzung einmalig archiviert."
         },
         {
           "type": "NumberSpinner",

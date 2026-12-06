@@ -37,6 +37,8 @@ final class LunaVehicleModel
             'meterIssue' => $meterKwh === null ? 'Keine gueltige Energiemessung' : '',
             'odoKm' => null, 'socAnchorPct' => null, 'anchorEnergyKwh' => 0.0,
             'socAnchorMoment' => null, 'actualEndSocPct' => null,
+            'endSocSource' => null, 'chargeCompleteTs' => null,
+            'chargeCompleteEnergyAcKwh' => null,
             'externallyCharged' => false, 'entrySkipped' => false,
             'enteredAt' => null, 'notes' => ''
         ];
@@ -143,6 +145,7 @@ final class LunaVehicleModel
                 throw new InvalidArgumentException('Gemessener End-SoC ungueltig.');
             }
             $session['actualEndSocPct'] = (float)$end;
+            $session['endSocSource'] = 'manual';
         }
     }
 
@@ -201,16 +204,21 @@ final class LunaVehicleModel
         $cons = min(30, max(8, (float)$learned['consumption']));
         $ac = max(0, (float)$session['energyAcKwh'] - (float)$session['anchorEnergyKwh']);
         $calculated = min(100, (float)$session['socAnchorPct'] + $ac * $eta / $capacityKwh * 100);
-        $hasReadEnd = $session['unplugTs'] !== null &&
-            ($session['actualEndSocPct'] !== null || ($session['socAnchorMoment'] ?? '') === 'end');
-        $soc = $session['actualEndSocPct'] !== null && $session['unplugTs'] !== null
+        $automaticallyFull = (int)($session['chargeCompleteTs'] ?? 0) > 0
+            && ($session['endSocSource'] ?? '') === 'automatic_full';
+        $hasReadEnd = ($session['unplugTs'] ?? null) !== null
+            && (($session['actualEndSocPct'] ?? null) !== null || ($session['socAnchorMoment'] ?? '') === 'end')
+            && !$automaticallyFull;
+        $soc = ($session['actualEndSocPct'] ?? null) !== null
+            && (($session['unplugTs'] ?? null) !== null || $automaticallyFull)
             ? (float)$session['actualEndSocPct'] : $calculated;
         return [
             'valid' => true, 'soc' => round($soc, 1),
             'rangeKm' => round($capacityKwh * $soc / 100 / $cons * 100),
             'gainKm' => round(max(0.0, (float)$session['energyAcKwh']) * $eta / $cons * 100),
             'addedAcKwh' => round($ac, 2),
-            'quality' => $hasReadEnd ? 'Gemessener Endwert' : (($session['energySource'] ?? 'api') === 'manual' ? 'Manuelle Energie + Schaetzung' : 'Nur Schaetzung'),
+            'quality' => $automaticallyFull ? 'Automatisch 100 % abgeleitet (keine Fahrzeug-SoC-Messung)' :
+                ($hasReadEnd ? 'Dokumentierter Endwert' : (($session['energySource'] ?? 'api') === 'manual' ? 'Manuelle Energie + Schaetzung' : 'Nur Schaetzung')),
         ];
     }
 
@@ -237,6 +245,7 @@ final class LunaVehicleModel
         foreach ($rows as $s) {
             if ($prev !== null
                 && $prev['unplugTs'] !== null && $prev['actualEndSocPct'] !== null
+                && ($prev['endSocSource'] ?? '') !== 'automatic_full'
                 && $s['odoKm'] !== null && $prev['odoKm'] !== null
                 && ($s['socAnchorMoment'] ?? '') === 'plug'
                 && $s['socAnchorPct'] !== null && !$s['externallyCharged']) {
@@ -251,6 +260,7 @@ final class LunaVehicleModel
                 }
             }
             if ($s['unplugTs'] !== null && $s['actualEndSocPct'] !== null
+                && ($s['endSocSource'] ?? '') !== 'automatic_full'
                 && $s['socAnchorPct'] !== null && $s['meterValid'] && ($s['energySource'] ?? 'api') !== 'manual') {
                 $ac = (float)$s['energyAcKwh'] - (float)$s['anchorEnergyKwh'];
                 $deltaSoc = (float)$s['actualEndSocPct'] - (float)$s['socAnchorPct'];
@@ -288,6 +298,7 @@ final class LunaVehicleModel
         foreach ($rows as $row) {
             if ($previous !== null && ($previous['unplugTs'] ?? null) !== null
                 && ($previous['actualEndSocPct'] ?? null) !== null
+                && ($previous['endSocSource'] ?? '') !== 'automatic_full'
                 && ($previous['odoKm'] ?? null) !== null && ($row['odoKm'] ?? null) !== null
                 && ($row['socAnchorMoment'] ?? '') === 'plug'
                 && ($row['socAnchorPct'] ?? null) !== null && empty($row['externallyCharged'])) {
@@ -310,6 +321,7 @@ final class LunaVehicleModel
                 }
             }
             if (($row['unplugTs'] ?? null) !== null && ($row['actualEndSocPct'] ?? null) !== null
+                && ($row['endSocSource'] ?? '') !== 'automatic_full'
                 && ($row['socAnchorPct'] ?? null) !== null && !empty($row['meterValid'])
                 && ($row['energySource'] ?? 'api') !== 'manual') {
                 $ac = (float)($row['energyAcKwh'] ?? 0) - (float)($row['anchorEnergyKwh'] ?? 0);

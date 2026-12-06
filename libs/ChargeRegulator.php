@@ -28,6 +28,7 @@ final class LunaChargeRegulator
         $needAc = null;
         $urgent = false;
         $ready = $connected && $s['valid'] && $s['soc'] >= $target['targetSoc'] - 0.4;
+        $completedWhilePlugged = $connected && (int)($state['active']['chargeCompleteTs'] ?? 0) > 0;
         $estTarget = (float)$target['targetSoc'];
         if ($connected && $s['valid']) {
             $needAc = max(0.0, ($estTarget - (float)$s['soc']) / 100 * (float)$cfg['capacityKwh'] /
@@ -59,6 +60,8 @@ final class LunaChargeRegulator
             $desired = 0;
         } elseif ($pause) {
             $reason = 'Manuell pausiert'; $desired = 0;
+        } elseif ($completedWhilePlugged) {
+            $reason = 'Ladevorgang nach 15 Minuten bei 100 % abgeschlossen (abgeleiteter SoC)'; $desired = 0;
         } elseif ($ready) {
             $reason = 'Ladeziel erreicht (Auto-SoC geschaetzt)'; $desired = 0;
         } elseif (!$safe) {

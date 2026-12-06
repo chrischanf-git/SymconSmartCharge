@@ -1,3 +1,19 @@
+## v1.2.15 (Build 21): 100 %-Ladeende nach 15 Minuten automatisch dokumentieren
+
+Wenn die Luna bei weiterhin verbundenem Fahrzeug einen Ladeabschluss (`Finishing`, `Finished` oder Fahrzeugpause `SuspendedEV` bei aktiver Luna-Freigabe) meldet und SmartCharge anhand gueltiger Ladedaten einen Fahrzeug-SoC >= 99,5 % schaetzt, beginnt eine **15-Minuten-Bestaetigung**. Die Ladung muss waehrenddessen ohne nennenswerte Leistungsaufnahme (< 150 W) und mit mindestens zwei verschiedenen, frischen Luna-Cloudpolls verbunden bleiben. Keine automatische Vollmeldung bei `Faulted`, Offline, manueller Pause, `SuspendedEVSE` ohne eigenen belegten 100%-Stopp, unklaren Messwerten oder fehlenden Fahrzeugdaten. Die Pruefung startet bei einer Unterbrechung neu.
+
+Nach den 15 Minuten wird **`actualEndSocPct = 100.0` mit `endSocSource = automatic_full`** in der bestehenden persistenten Ladesitzung gespeichert. Dieser Wert ist *aus Ladeende und AC-Energie abgeleitet*, **nicht der gemessene Akku-SoC des Renault**. Die Kachel zeigt die als fertig markierte Ladung **sofort unter Meine Ladungen**, obwohl der Stecker noch angeschlossen ist. Die physische Steck-Sitzung bleibt fuer sauberes Offline-Recovery und kumulierte kWh offen und wird erst beim bestaetigten Abstecken einmalig im historischen `history` archiviert. Wird in der Zwischenzeit erneut Strom geladen, nimmt SmartCharge die automatische Fertigmeldung zurueck und verfolgt die gleiche Session-ID weiter. Korrigierbare End-SoC-Daten und Session-ID bleiben erhalten.
+
+Die aus einer Schaetzung abgeleiteten 100 % werden **NICHT** fuer die automatische Kalibrierung des Fahrzeug-/Effizienzmodells als gemessene 100 % genutzt. Ein spaeter manuell dokumentierter echter End-SoC kann das ersetzen. Die Statusvariable `FullChargeStatus` informiert ueber die laufende 15-Minuten-Pruefung und die fertige Ladung.
+
+**Achtung:** Ohne direktes Renault-SoC-Signal kann SmartCharge den echten 100-%-Wert nicht sicher wissen. Wenn die Schaetzung nicht >= 99,5 % anzeigt oder die Luna keinen passenden Ladeendestatus liefert, wird KEINE 100-%-Angabe erfunden. Dann den echten End-SoC bitte manuell in der Ladesitzung eintragen.
+
+**Installation:** Das gesamte Paket in den vorhandenen GitHub-Branch kopieren und Dateien ersetzen; Symcon-Modul aktualisieren, vorhandene Instanz **14264** (nicht loeschen) uebernehmen. Wegen bereits moeglicher LIVE-Ladebefehle nur beaufsichtigt bzw. bei sicherer Ladepause aktualisieren. Die bestehenden Live-Freigaben werden nicht veraendert. Kompatible Modul-GUIDs und Einstellungen bleiben bestehen. Die 15-Minuten-Marke gilt ab dem ersten nach dem Update beobachteten, geeigneten Ladeendestatus (rueckwirkend wird nichts als voll geraten).
+
+Weitere Details: `docs/RELEASE_1_2_15.md`.
+
+---
+
 ## v1.2.14 (Build 20): SEM-v1-Instanzauswahl korrigiert
 
 **Problem:** In v1.2.13 war das Formularfeld `EnergyManagerInstanceID` faelschlich als `NumberSpinner` definiert. Deshalb fehlte der Knopf zum Auswaehlen einer Symcon-Instanz.

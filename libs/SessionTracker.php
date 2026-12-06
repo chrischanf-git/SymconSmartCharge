@@ -33,6 +33,8 @@ final class LunaSessionTracker
         $meterFreshnessS = max(60, min(900, (int)($d['maxDataAgeS'] ?? 210)));
 
         if (!$online) {
+            // Keine Vollladebestimmung mit veralteten Cloudwerten.
+            self::clearFullCandidate($state);
             if ($active !== null) {
                 if ((int)($state['sessionOfflineSince'] ?? 0) === 0) {
                     $state['sessionOfflineSince'] = $now;
@@ -44,6 +46,7 @@ final class LunaSessionTracker
         }
         // The charger can stay plugged in through Faulted, Unknown, Reserved.
         if ($fault || (!$connected && $status !== 'available')) {
+            self::clearFullCandidate($state);
             return;
         }
 
@@ -73,12 +76,15 @@ final class LunaSessionTracker
             } else {
                 self::applyReading($state, $reading, $apiId, $now, $meterUpdated, $maxAcKw, $maxGapHours);
             }
+            self::observeFullCharge($state, $d, $now);
             self::clearDisconnectCandidate($state);
             $state['connected'] = true;
             $state['lastConnectedRawTs'] = max((int)($state['lastConnectedRawTs'] ?? 0), $rawUpdated);
             return;
         }
 
+        // Kein Volllade-Timer ohne bestaetigten, noch verbundenen Stecker.
+        self::clearFullCandidate($state);
         // Available is the only certain unplug indication from this integration.
         // Capture a final meter update before deciding whether to close.
         if ($active === null) {
@@ -187,6 +193,110 @@ final class LunaSessionTracker
                 }
             }
         }
+    }
+
+    /**
+     * Markiert den LADEVORGANG bei weiterhin verbundenem Stecker als beendet.
+     * Es gibt bei der Luna KEINE direkte Fahrzeug-SoC-Telemetrie: 100 % darf
+     * deshalb nur als automatisch abgeleiteter (nicht gemessener) Wert gelten.
+     * Eine Wolkenunterbrechung, SmartCharge-Pause oder Netzpause ist niemals
+     * allein ein Vollladebeweis. Die eigentliche Steck-Sitzung wird erst beim
+     * Bestaetigen des Absteckens ins permanente history-Array uebertragen.
+     */
+    private static function observeFullCharge(array &$state, array $d, int $now): void
+    {
+        if (!isset($state['active']) || !is_array($state['active'])) return;
+        $active =& $state['active'];
+        $status = strtolower(trim((string)($d['connectorStatus'] ?? '')));
+        $energy = (float)($active['energyAcKwh'] ?? 0.0);
+        $watts = (float)($d['wallboxW'] ?? 0.0);
+        $validCloud = !empty($d['chargerFresh']) && empty($d['chargerOffline'])
+            && empty($d['chargerFault']) && !empty($d['connected']);
+        // Falls der Wagen erneut Strom aufnimmt (z.B. Nachladen), alte
+        // Fertigmeldung zuruecknehmen, keine zweite Ladesitzung erfinden.
+        if ((int)($active['chargeCompleteTs'] ?? 0) > 0) {
+            $recorded = (float)($active['chargeCompleteEnergyAcKwh'] ?? $energy);
+            if ($validCloud && (($status === 'charging' && $watts > 150.0)
+                || $energy > $recorded + 0.03)) {
+                $active['chargeCompleteTs'] = null;
+                $active['chargeCompleteEnergyAcKwh'] = null;
+                if (($active['endSocSource'] ?? '') === 'automatic_full') {
+                    $active['actualEndSocPct'] = null;
+                    $active['endSocSource'] = null;
+                }
+                self::clearFullCandidate($state);
+            } else {
+                return; // Voll erkannt, noch angesteckt: Marker beibehalten.
+            }
+        }
+        $rawTs = (int)($d['rawUpdated'] ?? 0);
+        $source = (string)($state['sessionSync'] ?? 'ok');
+        $meterOK = !empty($active['meterValid']) && empty($active['meterUncertain'])
+            && !in_array($source, ['offline', 'waiting', 'uncertain'], true);
+        $est = $meterOK ? LunaVehicleModel::estimate(
+            $active, (float)($d['capacityKwh'] ?? 27.5), $state['learned'] ?? []
+        ) : ['valid' => false];
+        // OCPP Finishing = Ladeende, SuspendedEV = Fahrzeug verlangt aktuell
+        // keinen Strom (nur akzeptieren, wenn die Luna weiter freigegeben ist).
+        $target = LunaVehicleModel::targetSoc($state, (float)($d['capacityKwh'] ?? 27.5));
+        // Wenn SmartCharge selber das 100%-Ziel erreicht und deshalb ENABLE
+        // deaktiviert hat, meldet OCPP oft SuspendedEVSE statt Finishing.
+        // Das ist AUSSCHLIESSLICH in diesem genau zuordenbaren Fall erlaubt;
+        // normale PV-/Netz- oder manuelle Pausen zaehlen NICHT als voll.
+        $stoppedAtFullTarget = $status === 'suspendedevse'
+            && empty($d['chargerEnable'])
+            && (float)$target['targetSoc'] >= 99.5
+            && ($state['lastCommandTarget'] ?? '') === 'stop'
+            && ($state['lastStopOrigin'] ?? '') === 'automatic'
+            && str_starts_with((string)($state['reason'] ?? ''), 'Ladeziel erreicht');
+        $chargerEnded = in_array($status, ['finishing', 'finished', 'complete', 'completed'], true)
+            || ($status === 'suspendedev' && !empty($d['chargerEnable']))
+            || $stoppedAtFullTarget;
+        $manuallyDifferent = ($active['actualEndSocPct'] ?? null) !== null
+            && (float)$active['actualEndSocPct'] < 99.5;
+        $eligible = $validCloud && $meterOK && $chargerEnded && $rawTs > 0
+            && $rawTs <= $now + 5 && $watts >= 0.0 && $watts <= 150.0
+            && !empty($est['valid']) && (float)($est['soc'] ?? 0.0) >= 99.5
+            && $energy > 0.1 && empty($state['paused'])
+            && empty($state['livePending']) && !$manuallyDifferent;
+        if (!$eligible) {
+            self::clearFullCandidate($state);
+            return;
+        }
+
+        $first = (int)($active['fullCandidateSince'] ?? 0);
+        $candidateEnergy = (float)($active['fullCandidateEnergyKwh'] ?? $energy);
+        if ($first <= 0 || $energy > $candidateEnergy + 0.02) {
+            $active['fullCandidateSince'] = $now;
+            $active['fullCandidateEnergyKwh'] = $energy;
+            $active['fullCandidateRawTs'] = $rawTs;
+            $active['fullCandidatePolls'] = 1;
+            return;
+        }
+        if ($rawTs > (int)($active['fullCandidateRawTs'] ?? 0)) {
+            $active['fullCandidateRawTs'] = $rawTs;
+            $active['fullCandidatePolls'] = min(100, (int)($active['fullCandidatePolls'] ?? 0) + 1);
+        }
+        // Erst nach 15 Minuten und >= 2 unabhaengigen frischen Cloudpolls.
+        if ($now - $first < 15 * 60 || (int)($active['fullCandidatePolls'] ?? 0) < 2) return;
+        $active['chargeCompleteTs'] = $now;
+        $active['chargeCompleteEnergyAcKwh'] = $energy;
+        if (($active['actualEndSocPct'] ?? null) === null) {
+            $active['actualEndSocPct'] = 100.0;
+            $active['endSocSource'] = 'automatic_full';
+        }
+        self::clearFullCandidate($state);
+    }
+
+    /** Nur den Bestaetigungszaehler loeschen, nicht das bereits erkannte Ladeende. */
+    private static function clearFullCandidate(array &$state): void
+    {
+        if (!isset($state['active']) || !is_array($state['active'])) return;
+        $active =& $state['active'];
+        foreach (['fullCandidateSince', 'fullCandidateRawTs', 'fullCandidatePolls'] as $key) {
+            if (!empty($active[$key])) $active[$key] = 0;
+        }
+        if (isset($active['fullCandidateEnergyKwh'])) unset($active['fullCandidateEnergyKwh']);
     }
 
     private static function clearDisconnectCandidate(array &$state): void

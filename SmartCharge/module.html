@@ -309,7 +309,7 @@ __LUNA_IMAGE_VISIBILITY__
 <section class="card card-pad"><div class="row"><h2 class="section-title">Ladesteuerung</h2><span class="section-sub" id="data-quality-label">--</span></div>
 <button class="outline-button" id="pause-live" style="width:100%;min-height:48px" type="button">Laden pausieren</button>
 <p class="note" id="controller-status" aria-live="polite">Wallboxsteuerung: Status wird geladen.</p><p class="note" id="controller-pending"></p><p class="note" id="controller-error"></p><p class="note">Live-Freigabe und technische Schutzprüfung erfolgen in der Instanzkonfiguration. Bei Luna-Offline kann die Ladung trotz fehlender Cloud-Steuerung weiterlaufen.</p>
-<p class="note">UI v1.2.14 · Smartphone mit Live-Daten.</p>
+<p class="note">UI v1.2.15 · Smartphone mit Live-Daten.</p>
 </section>
 <button class="big-row" id="settings-entry" type="button"><span class="row-icon"><svg class="svg sm" viewbox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"></path></svg></span> Einstellungen &amp; Design <svg class="svg chevron sm" viewbox="0 0 24 24"><path d="m9 5 7 7-7 7"></path></svg></button>
 </section>
@@ -335,7 +335,7 @@ __LUNA_IMAGE_VISIBILITY__
 
 
 
-<section class="card card-pad" id="design-panel"><div class="row"><h2 class="section-title">Optik &amp; Design</h2><span class="section-sub">UI v1.2.14</span></div>
+<section class="card card-pad" id="design-panel"><div class="row"><h2 class="section-title">Optik &amp; Design</h2><span class="section-sub">UI v1.2.15</span></div>
 <p class="design-help">Das Standarddesign wird in der Symcon-Instanz festgelegt. Hier kannst du das Aussehen <strong>nur für diesen Browser / diese App</strong> anpassen. Ladedaten und Steuerung bleiben für alle Geräte gleich.</p>
 <div class="design-scope" role="group" aria-label="Speicherort für das Design">
 <label for="design-scope-global"><input id="design-scope-global" type="radio" name="design-scope" value="global" checked> Standarddesign</label>
@@ -500,9 +500,10 @@ __LUNA_IMAGE_VISIBILITY__
     if(s.chargerFault===true || /^(?:faulted|faultet|fault|error|fehler|stoerung|störung)(?:$|[\s:;()\-\/])/i.test(c)) return 'fault';
     if(c==='unavailable'||c==='reserved') return 'unavailable';
     if(!s.connected) return c==='available'?'ready':'unknown';
+    if(s.active?.chargeCompleteTs) return 'finished';
     const est=s.estimate||{};
     const reached=est.valid===true && number(est.soc) && number(s.targetSoc) && s.targetSoc>0 && est.soc>=s.targetSoc && number(s.wallboxW) && s.wallboxW<=150 && number(s.active?.energyAcKwh) && s.active.energyAcKwh>0;
-    if(c==='finishing'||reached) return 'finished';
+    if(['finishing','finished','complete','completed'].includes(c)||reached) return 'finished';
     if(s.paused || c==='suspendedev'||c==='suspendedevse') return 'paused';
     if((number(s.wallboxW) && s.wallboxW>150) || c==='charging') return 'charging';
     return 'ready';
@@ -534,13 +535,17 @@ __LUNA_IMAGE_VISIBILITY__
       waiting:'Verbindung wiederhergestellt – warte auf einen neuen Energiezählerwert nach dem Offline-Zeitraum.',
       recovered:'Verbindung wiederhergestellt – '+fmt(s.sessionLastRecoveredKwh||0,2)+' kWh seit dem Offline-Zeitraum aus dem Ladezähler nachgetragen.',
       uncertain:'Energieabgleich nicht eindeutig. Der letzte bestätigte Stand bleibt erhalten; API-Ladesitzung prüfen.',
-      ok:activeSession?'Ladesitzung läuft. Verbrauch wird aus dem gemeldeten Ladezähler übernommen.':'Keine aktive Ladesitzung.'
+      ok:activeSession?.chargeCompleteTs?'Ladung bei 100 % automatisch als fertig erkannt. Fahrzeug weiterhin angesteckt; der Zaehler wird bis zum Abstecken beobachtet.':activeSession?'Ladesitzung läuft. Verbrauch wird aus dem gemeldeten Ladezähler übernommen.':'Keine aktive Ladesitzung.'
     };
     const syncText=syncNotes[sync]||syncNotes.ok;
     $('session-api-id').textContent=activeSession?.apiSessionId||'Nicht von der Luna gemeldet';
     $('session-segments').textContent=String(activeSession?.apiSessionIds?.length|| (activeSession?.apiSessionId?1:0));
     $('session-sync-note').textContent=syncText;
-    $('session-meter-note').textContent=activeSession?.meterIssue||'';
+    const fullCandidate=Number(activeSession?.fullCandidateSince||0);
+    $('session-meter-note').textContent=activeSession?.chargeCompleteTs
+      ?'Akku nach dem Laden: 100 % (automatisch aus Ladeende + SoC-Schaetzung abgeleitet, kein Fahrzeug-Messwert).'
+      :fullCandidate>0?'100%-Pruefung: '+Math.min(15,Math.floor(Math.max(0,Date.now()/1000-fullCandidate)/60))+' / 15 Minuten ohne Ladestrom.'
+      :(activeSession?.meterIssue||'');
     const showAlert=!!activeSession && ['offline','waiting','uncertain'].includes(sync);
     $('session-cloud-alert').hidden=!showAlert;
     $('session-alert-title').textContent=sync==='offline'?'Luna offline – Ladesitzung bleibt erhalten':sync==='waiting'?'Luna wieder online – Energieabgleich läuft':'Energieabgleich prüfen';
@@ -595,16 +600,28 @@ __LUNA_IMAGE_VISIBILITY__
   }
   function renderCharges(){
     const list=$('charge-list');list.replaceChildren();
-    const rows=Array.isArray(state.history)?state.history:[];
+    const history=Array.isArray(state.history)?state.history:[];
+    // Eine als voll bestaetigte Ladung erscheint sofort unter "Meine Ladungen",
+    // obwohl die physische Steck-Sitzung bis zum Abstecken weitergefuehrt wird.
+    // Das ist nur eine UI-Projektion, kein zweiter persistierter History-Eintrag.
+    const liveFull=state.active?.chargeCompleteTs
+      ?{...state.active,id:'active',stillPlugged:true}
+      :null;
+    const rows=liveFull?[liveFull,...history]:history;
     const total=rows.reduce((sum,row)=>sum+(number(row.energyAcKwh)?row.energyAcKwh:0),0);
     $('total-kwh').textContent=fmt(total,1)+' kWh';
-    if(!rows.length){const p=document.createElement('p');p.className='note';p.textContent='Noch keine Ladesitzungen gespeichert.';list.append(p);return;}
+    if(!rows.length){const p=document.createElement('p');p.className='note';p.textContent='Noch keine abgeschlossenen Ladesitzungen gespeichert.';list.append(p);return;}
     rows.slice(0,12).forEach(row=>{
       const b=document.createElement('button');b.type='button';b.className='charge-row';
       const col=document.createElement('div');col.className='charge-info';
-      const date=document.createElement('small');date.textContent=formatDeparture(row.plugTs);
+      const date=document.createElement('small');date.textContent=formatDeparture(row.plugTs)+(row.stillPlugged?' · Fertig, noch angesteckt':'');
       const power=document.createElement('strong');power.textContent=fmt(row.energyAcKwh,2)+' kWh';
-      const sub=document.createElement('small');sub.textContent=row.socAnchorPct===null?'Fahrzeugdaten fehlen':fmt(row.socAnchorPct,0)+' % abgelesen';
+      const endSoc=number(row.actualEndSocPct)?fmt(row.actualEndSocPct,0)+' %':null;
+      const startSoc=row.socAnchorPct===null?'Fahrzeugdaten fehlen':fmt(row.socAnchorPct,0)+' % vorher';
+      const sub=document.createElement('small');
+      sub.textContent=endSoc
+        ?startSoc+' · '+endSoc+' nach dem Laden'+(row.endSocSource==='automatic_full'?' (automatisch abgeleitet)':'')
+        :startSoc;
       col.append(date,power,sub);const end=document.createElement('span');end.className='charge-end';end.textContent='Bearbeiten';
       b.append(col,end);b.addEventListener('click',()=>openDialog('vehicle',row));list.append(b);
     });
@@ -673,7 +690,7 @@ __LUNA_IMAGE_VISIBILITY__
       $('f-moment').querySelector('option[value="now"]').disabled=editId!=='active';
       $('f-moment').querySelector('option[value="end"]').disabled=editId==='active';
       $('f-end-soc').value=row?.actualEndSocPct??'';
-      $('f-end-soc').disabled=editId==='active';
+      $('f-end-soc').disabled=editId==='active'&&!row?.chargeCompleteTs;
       $('f-external').checked=!!row?.externallyCharged;
       $('f-energy').value='';$('f-energy').disabled=editId==='active';
       $('f-energy').placeholder=editId==='active'?'Nur bei abgeschlossenen Sitzungen':'Bisher: '+fmt(row?.energyAcKwh,2)+' kWh';

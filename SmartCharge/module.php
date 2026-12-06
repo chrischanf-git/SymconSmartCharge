@@ -85,6 +85,7 @@ class LunaSmartCharge extends IPSModule
         $this->RegisterVariableString('SessionSyncStatus', 'Ladesitzung: Verbindungsabgleich', '', 180);
         $this->RegisterVariableString('LiveControlStatus', 'Wallboxsteuerung: Status', '', 190);
         $this->RegisterVariableString('LastWallboxCommand', 'Letzter Wallboxbefehl', '', 200);
+        $this->RegisterVariableString('FullChargeStatus', 'Vollladung / automatische Fertigmeldung', '', 210);
         $this->EnableAction('Mode');
         $this->EnableAction('Paused');
         // HTML-SDK Typ 1 (ab Symcon 7.1). Die benannte Konstante gibt es erst in neueren Versionen.
@@ -106,6 +107,7 @@ class LunaSmartCharge extends IPSModule
         $this->RegisterVariableString('SessionSyncStatus', 'Ladesitzung: Verbindungsabgleich', '', 180);
         $this->RegisterVariableString('LiveControlStatus', 'Wallboxsteuerung: Status', '', 190);
         $this->RegisterVariableString('LastWallboxCommand', 'Letzter Wallboxbefehl', '', 200);
+        $this->RegisterVariableString('FullChargeStatus', 'Vollladung / automatische Fertigmeldung', '', 210);
         $this->SetTimerInterval('Tick', 60000);
         // Keine Netzabfrage; nur bereits gespeicherte Symcon-Variablen.
         $this->Tick();
@@ -456,7 +458,7 @@ class LunaSmartCharge extends IPSModule
             && $cpAge >= 0 && $cpAge <= $age;
         $fault = preg_match('/^(?:faulted|faultet|fault|error|fehler|stoerung|störung)(?:$|[\s:;()\-\/])/ui', $status) === 1
             || preg_match('/^(?:faulted|faultet|fault|error|fehler)(?:$|[\s:;()\-\/])/ui', $cpStatus) === 1;
-        $connected = !$fault && in_array($status, ['connected', 'preparing', 'charging', 'suspendedev', 'suspendedevse', 'finishing'], true);
+        $connected = !$fault && in_array($status, ['connected', 'preparing', 'charging', 'suspendedev', 'suspendedevse', 'finishing', 'finished', 'complete', 'completed'], true);
         $apiId = $this->id('CA_LUNA_SESSION_ID');
         $meterID = $this->id('CA_LUNA_TOTAL_KWH');
         $powerID = $this->id('CA_LUNA_POWER_KW');
@@ -941,7 +943,18 @@ class LunaSmartCharge extends IPSModule
         $this->writeIfChanged('VehicleRange', (float)($est['rangeKm'] ?? 0));
         $this->writeIfChanged('ChargeEnergy', (float)($state['active']['energyAcKwh'] ?? 0));
         $this->writeIfChanged('ActiveApiSession', (string)($state['active']['apiSessionId'] ?? ''));
-        $this->writeIfChanged('SessionSyncStatus', (string)($state['sessionSync'] ?? 'ok')); 
+        $this->writeIfChanged('SessionSyncStatus', (string)($state['sessionSync'] ?? 'ok'));
+        $fullText = 'Keine abgeschlossene 100%-Ladung erkannt';
+        if (is_array($state['active'] ?? null)) {
+            $session = $state['active'];
+            if ((int)($session['chargeCompleteTs'] ?? 0) > 0) {
+                $fullText = '100 % automatisch erkannt: fertig, Stecker noch angeschlossen';
+            } elseif ((int)($session['fullCandidateSince'] ?? 0) > 0) {
+                $elapsed = max(0, $now - (int)$session['fullCandidateSince']);
+                $fullText = '100%-Bestaetigung: ' . min(15, (int)floor($elapsed / 60)) . ' / 15 Minuten';
+            }
+        }
+        $this->writeIfChanged('FullChargeStatus', $fullText);
         $this->writeIfChanged('TargetCurrent', (int)$decision['amps']);
         $this->writeIfChanged('Reason', (string)$decision['reason']);
         $this->writeIfChanged('Simulation', !$this->mayLive());
@@ -1019,6 +1032,8 @@ class LunaSmartCharge extends IPSModule
                 'odoKm' => $row['odoKm'], 'socAnchorPct' => $row['socAnchorPct'],
                 'socAnchorMoment' => $row['socAnchorMoment'],
                 'actualEndSocPct' => $row['actualEndSocPct'],
+                'endSocSource' => $row['endSocSource'] ?? null,
+                'chargeCompleteTs' => $row['chargeCompleteTs'] ?? null,
                 'externallyCharged' => $row['externallyCharged'], 'entrySkipped' => $row['entrySkipped']
             ];
         }
@@ -1044,7 +1059,11 @@ class LunaSmartCharge extends IPSModule
                 'meterIssue' => $state['active']['meterIssue'], 'odoKm' => $state['active']['odoKm'],
                 'socAnchorPct' => $state['active']['socAnchorPct'],
                 'socAnchorMoment' => $state['active']['socAnchorMoment'],
-                'entrySkipped' => $state['active']['entrySkipped']
+                'entrySkipped' => $state['active']['entrySkipped'],
+                'actualEndSocPct' => $state['active']['actualEndSocPct'] ?? null,
+                'endSocSource' => $state['active']['endSocSource'] ?? null,
+                'chargeCompleteTs' => $state['active']['chargeCompleteTs'] ?? null,
+                'fullCandidateSince' => (int)($state['active']['fullCandidateSince'] ?? 0),
             ],
             'history' => $history,
             'sessionSync' => (string)($state['sessionSync'] ?? 'ok'),
